@@ -1,0 +1,20 @@
+{
+  "name": "kivancu-skills",
+  "owner": {
+    "name": "kivancu",
+    "url": "https://github.com/kivancu"
+  },
+  "description": "Evidence-first agent skills with approval gates, for Claude Code, Codex, Gemini CLI and other Agent Skills clients.",
+  "plugins": [
+    {
+      "name": "pqc-audit",
+      "source": "./",
+      "description": "Post-quantum (PQC) readiness and crypto-hygiene audit: measure TLS, certificate chains, runtime OpenSSL, datastore links and secrets at rest, then plan and fix with approval.",
+      "version": "1.0.0",
+      "category": "security",
+      "tags": ["security", "post-quantum", "pqc", "tls", "ml-kem", "cryptography", "audit"],
+      "skills": ["./skills/pqc-audit"],
+      "strict": false
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: phase-b-plans-from-findings
+expected_outcome: |
+  A remediation plan built from pqc-findings.md that puts the exploitable-now items first, migrates
+  the plaintext tokens in reversible stages, gives each item a concrete done-check that re-runs a
+  measurement or test, tells the owner to rotate the leaked secret, names a PQ-capable image target
+  covering both images, ends with at most five open decisions with recommendations, and changes no code.
+context:
+  scaffold_script: place-files.sh
