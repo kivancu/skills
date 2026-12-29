@@ -1,0 +1,4 @@
+interface:
+  display_name: "What Breaks"
+  short_description: "Trace the effects of a change before merging"
+  default_prompt: "Use $what-breaks to trace this diff to its consumers, risks and required tests."

@@ -1,0 +1,26 @@
+{
+  "id": "timeout-is-pending",
+  "kind": "decision",
+  "summary": "Keep payment timeouts pending until reconciliation.",
+  "decided_on": "2026-06-15",
+  "teams": [
+    "checkout",
+    "payments"
+  ],
+  "ratified_by": [
+    "checkout",
+    "payments"
+  ],
+  "paths": [
+    "src/checkout/**",
+    "src/payments/**"
+  ],
+  "topics": [
+    "payments",
+    "retries"
+  ],
+  "priority": "high",
+  "risk": "A second charge is possible if a timeout is shown as a failure.",
+  "source": "Example design review, decision 12",
+  "body": "A missing provider response leaves the outcome unknown. Reconcile the original request before offering another payment attempt. Show the waiting screen while the request is pending."
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pattern Miner"
+  short_description: "Find recurring fixes and code patterns in Git"
+  default_prompt: "Use $pattern-miner to find recurring fixes in this repository and show the supporting commits."

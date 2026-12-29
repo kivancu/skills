@@ -1,0 +1,4 @@
+interface:
+  display_name: "Team Memory"
+  short_description: "Recall team decisions for the files you change"
+  default_prompt: "Use $team-memory to find team decisions and unresolved risks relevant to this change."

@@ -15,6 +15,36 @@
       "tags": ["security", "post-quantum", "pqc", "tls", "ml-kem", "cryptography", "audit"],
       "skills": ["./skills/pqc-audit"],
       "strict": false
+    },
+    {
+      "name": "what-breaks",
+      "source": "./skills/what-breaks",
+      "description": "Trace a proposed change or diff to its consumers and failure modes. Check the cited files, lines and Git revisions before sharing a report.",
+      "version": "1.0.0",
+      "category": "development",
+      "tags": ["impact-analysis", "code-review", "testing", "git"],
+      "skills": ["."],
+      "strict": false
+    },
+    {
+      "name": "pattern-miner",
+      "source": "./skills/pattern-miner",
+      "description": "Find repeated fixes, code patterns and test gaps in a local repository. Rank review candidates with file, line and commit evidence.",
+      "version": "1.0.0",
+      "category": "development",
+      "tags": ["git", "refactoring", "testing", "code-quality"],
+      "skills": ["."],
+      "strict": false
+    },
+    {
+      "name": "team-memory",
+      "source": "./skills/team-memory",
+      "description": "Keep approved project decisions in Markdown. Recall decisions and unresolved risks by path, topic or Git diff.",
+      "version": "1.0.0",
+      "category": "development",
+      "tags": ["decisions", "documentation", "git", "memory"],
+      "skills": ["."],
+      "strict": false
     }
   ]
 }

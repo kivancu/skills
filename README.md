@@ -1,41 +1,85 @@
-# skills
+# Skills for codebase decisions
 
-Agent skills that measure before they claim and ask before they change anything.
+Which client breaks if an API returns a new status? Why did three fixes remove the same call? Did the team already settle the retry policy?
 
-Each skill follows the open [Agent Skills](https://agentskills.io/specification) format: a `SKILL.md` plus optional `references/` and `scripts/`. They work in Claude Code, Codex, Gemini CLI and any other client that reads Agent Skills.
+These [Agent Skills](https://agentskills.io/specification) give Claude Code, Codex and Gemini CLI a way to answer with files, commits and recorded decisions. Each folder works on its own.
 
-| Skill | What it does |
-|---|---|
-| [`pqc-audit`](skills/pqc-audit/) | Post-quantum (PQC) readiness and crypto-hygiene audit for a codebase and the services it runs. It measures, then plans, then fixes with approval. |
+| Skill | Ask your agent | What you get |
+|---|---|---|
+| [what-breaks](skills/what-breaks/SKILL.md) | “What would break if we returned `pending` instead of `failed`?” | Affected consumers, evidence, unknowns and focused checks. [Sample report](skills/what-breaks/examples/report.md) |
+| [pattern-miner](skills/pattern-miner/SKILL.md) | “What mistake do we keep fixing?” | Ranked candidates with file locations and supporting commits. [Git demo](skills/pattern-miner/examples/demo.py) |
+| [team-memory](skills/team-memory/SKILL.md) | “What decisions does this diff touch?” | Relevant decisions, trade-offs, conflicts and risks stored in the project. [Sample decision](skills/team-memory/examples/decision.json) |
+| [pqc-audit](skills/pqc-audit/SKILL.md) | “Are we ready for post-quantum crypto?” | A measured inventory, a prioritized plan and approval gates for fixes. [Details](#pqc-audit) |
 
-## Install
+## Install one skill
 
-**Claude Code** (plugin marketplace):
+Choose the skill you want. The first three helpers use Python 3.10+ and the standard library. Use Git for history and revision comparisons. They run locally without an API key or a separate server. See [pqc-audit](#pqc-audit) for its own requirements.
+
+**Claude Code** — add the marketplace once, then run the install line for each skill you want.
 
 ```text
 /plugin marketplace add kivancu/skills
+/plugin install what-breaks@kivancu-skills
+/plugin install pattern-miner@kivancu-skills
+/plugin install team-memory@kivancu-skills
 /plugin install pqc-audit@kivancu-skills
 ```
 
-**Any agent** (via the [`skills`](https://github.com/vercel-labs/skills) CLI; Node 22.20+):
+**Codex and other clients** — with the [skills CLI](https://github.com/vercel-labs/skills), choose a command below. Replace `codex` with `claude-code` or `gemini-cli` for another client. Add `-g` for a user-level installation.
 
 ```bash
-npx skills add kivancu/skills --skill pqc-audit -a claude-code   # or -a codex, -a gemini-cli; add -g for a global install
+npx skills add kivancu/skills --skill what-breaks -a codex
+npx skills add kivancu/skills --skill pattern-miner -a codex
+npx skills add kivancu/skills --skill team-memory -a codex
+npx skills add kivancu/skills --skill pqc-audit -a codex
 ```
 
-**Codex** (manual): copy `skills/pqc-audit/` to `~/.agents/skills/pqc-audit/` (user-level) or `.agents/skills/pqc-audit/` (repo-level). Then run `$pqc-audit` or just ask about PQC readiness.
-
-**Gemini CLI**:
+**Gemini CLI** — substitute the desired folder name.
 
 ```bash
-gemini skills install https://github.com/kivancu/skills --path skills/pqc-audit
+gemini skills install https://github.com/kivancu/skills --path skills/what-breaks
 ```
 
-Google is replacing Gemini CLI with Antigravity CLI, which also reads Agent Skills. For it, copy the folder into `.agents/skills/`.
+**Manual install** — copy one complete `skills/<name>/` folder into `.agents/skills/` in your project or into the skills directory of your preferred client. Keep its scripts, references and examples together.
 
-**Manual, any client**: copy `skills/<name>/` into your client's skills folder: `~/.claude/skills/`, `~/.agents/skills/` or `~/.gemini/skills/`.
+## Try the examples locally
 
----
+From a checkout of this repository, run any example independently. The examples use synthetic data. The history and memory demos create disposable projects.
+
+### What Breaks
+
+> Use `$what-breaks` to check this payment timeout change. Which readers still assume a terminal status? Give me a release check for each risk.
+
+The [example checkout](skills/what-breaks/examples/shop/checkout.py) returns `pending`. Its [receipt renderer](skills/what-breaks/examples/shop/receipt.py) accepts only `paid` and `failed`, so a timeout raises `KeyError`. The external reconciliation job remains an open question.
+
+```bash
+python3 skills/what-breaks/scripts/impact.py scan --repo skills/what-breaks/examples/shop --symbol capture_status
+python3 skills/what-breaks/scripts/impact.py render skills/what-breaks/examples/report.json --repo skills/what-breaks/examples/shop
+```
+
+The agent investigates the change. The scanner finds possible references. The renderer checks that cited files and lines exist and that the report is internally consistent. A reviewer still needs to judge the reasoning. [How the nine areas work](skills/what-breaks/references/review.md)
+
+### Pattern Miner
+
+> Use `$pattern-miner` on the last six months of fixes. Which repeated changes justify a regression test? Show me the commits and one possible false positive.
+
+```bash
+python3 skills/pattern-miner/examples/demo.py
+```
+
+Three adapters replace `client.charge` in three separate fixes. The demo groups those changes into one review candidate. It points to the deleted lines in each parent revision. Real scans also look for duplicated blocks, inconsistent exception handling and missing test filenames. [Signals and limits](skills/pattern-miner/references/signals.md)
+
+### Team Memory
+
+> Use `$team-memory` to recall decisions for `src/checkout/receipt.py`. Show me the rationale and anything still disputed.
+
+```bash
+python3 skills/team-memory/examples/demo.py
+```
+
+The receipt change brings back the decision to wait for reconciliation before offering another payment. The example checks the generated index, core decisions and risk register.
+
+In a real project, `capture` previews by default. An approved `--write` saves Markdown under `docs/memory/`. Share those files through your normal Git review so teammates and other tools can read them. [Record format and maintenance](skills/team-memory/references/records.md)
 
 ## pqc-audit
 
@@ -94,19 +138,29 @@ Example probe output:
 
 **Try it:** open a repository in your agent and say *"Are we ready for post-quantum crypto?"*
 
+## Test the three standalone helpers
+
+Run the offline checks from the repository root with Python 3.10+ and Git. They copy individual skills into temporary directories, build local Git history and check results. No client installation is required.
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
 ## Repository layout
 
 ```text
 .claude-plugin/marketplace.json   Claude Code marketplace (one plugin per skill)
 skills/<name>/SKILL.md            the skill (Agent Skills spec frontmatter only)
 skills/<name>/references/         loaded on demand
-skills/<name>/scripts/            executed, not loaded
+skills/<name>/scripts/            optional local tools
+skills/<name>/examples/           sample inputs and runnable demos
 skills/<name>/evals/              test cases (claude plugin eval layout); not part of the installed skill
 ```
 
-To add a skill:
+To add another skill, follow these steps.
+
 1. Create `skills/<name>/` with a `SKILL.md`.
-2. Add an entry to `marketplace.json` with `"skills": ["./skills/<name>"]`.
+2. Register the folder in `.claude-plugin/marketplace.json` with `"source": "./skills/<name>"` and `"skills": ["."]`.
 3. Keep frontmatter to the spec fields (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`) so the skill also uploads to claude.ai and the API.
 
 ## License

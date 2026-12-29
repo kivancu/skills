@@ -1,0 +1,165 @@
+{
+  "schema_version": "impact_report_v1",
+  "report_id": "payment-provider-timeout",
+  "title": "Payment provider timeout handling",
+  "change": {
+    "summary": "Return pending when a payment times out.",
+    "boundary": "Checkout, receipt rendering and the single local test. The payment worker is external.",
+    "source_refs": [
+      "file:capture"
+    ]
+  },
+  "artifact_refs": [
+    {
+      "ref_id": "file:capture",
+      "artifact_type": "file",
+      "locator": "checkout.py:1-2"
+    },
+    {
+      "ref_id": "file:receipt",
+      "artifact_type": "file",
+      "locator": "receipt.py:1-10"
+    },
+    {
+      "ref_id": "test:checkout",
+      "artifact_type": "test",
+      "locator": "test_checkout.py:4-5"
+    }
+  ],
+  "dimensions": [
+    {
+      "dimension": "api_consumer",
+      "status": "affected",
+      "confidence": "medium",
+      "summary": "The receipt renderer has no label for pending.",
+      "evidence": [
+        {
+          "ref_id": "file:capture",
+          "claim_type": "observation"
+        },
+        {
+          "ref_id": "file:receipt",
+          "claim_type": "observation"
+        }
+      ],
+      "failure_modes": [
+        "A pending receipt raises KeyError."
+      ]
+    },
+    {
+      "dimension": "data_schema",
+      "status": "none_found",
+      "confidence": "medium",
+      "summary": "No persistence layer appears in the two source modules.",
+      "evidence": []
+    },
+    {
+      "dimension": "state_cache",
+      "status": "affected",
+      "confidence": "high",
+      "summary": "The function returns pending on timeout.",
+      "evidence": [
+        {
+          "ref_id": "file:capture",
+          "claim_type": "observation"
+        }
+      ]
+    },
+    {
+      "dimension": "jobs_events",
+      "status": "unknown",
+      "confidence": "low",
+      "summary": "The reconciliation worker lives outside this example.",
+      "evidence": [],
+      "follow_up": "Locate the reconciliation job and retry policy."
+    },
+    {
+      "dimension": "config_secrets",
+      "status": "none_found",
+      "confidence": "medium",
+      "summary": "Neither module reads configuration.",
+      "evidence": []
+    },
+    {
+      "dimension": "security_privacy",
+      "status": "none_found",
+      "confidence": "low",
+      "summary": "There are no account or permission checks in the changed function.",
+      "evidence": []
+    },
+    {
+      "dimension": "observability",
+      "status": "none_found",
+      "confidence": "medium",
+      "summary": "No logging or counters appear in these files.",
+      "evidence": []
+    },
+    {
+      "dimension": "rollout_rollback",
+      "status": "affected",
+      "confidence": "medium",
+      "summary": "Deploying checkout first could break existing receipts.",
+      "evidence": [
+        {
+          "ref_id": "file:capture",
+          "claim_type": "inference"
+        },
+        {
+          "ref_id": "file:receipt",
+          "claim_type": "inference"
+        }
+      ]
+    },
+    {
+      "dimension": "tests",
+      "status": "affected",
+      "confidence": "high",
+      "summary": "The checkout test covers successful payments only.",
+      "evidence": [
+        {
+          "ref_id": "test:checkout",
+          "claim_type": "observation"
+        }
+      ]
+    }
+  ],
+  "verification_items": [
+    {
+      "verification_id": "verify:receipt",
+      "dimension": "api_consumer",
+      "objective": "A timeout shows a waiting message.",
+      "method": "Run checkout_receipt(True). Confirm the UI offers no second payment.",
+      "required": true,
+      "evidence_refs": [
+        "file:capture",
+        "file:receipt"
+      ]
+    },
+    {
+      "verification_id": "verify:compatibility",
+      "dimension": "rollout_rollback",
+      "objective": "Old clients handle the transition.",
+      "method": "Ship the reader first and check paid, failed and pending before changing the writer.",
+      "required": true
+    }
+  ],
+  "unknowns": [
+    {
+      "unknown_id": "unknown:reconciliation",
+      "question": "Which job reconciles timed-out captures?",
+      "owner_or_source": "payments job inventory",
+      "blocks": "release"
+    }
+  ],
+  "summary": {
+    "risk_level": "high",
+    "affected_dimensions": [
+      "api_consumer",
+      "state_cache",
+      "rollout_rollback",
+      "tests"
+    ],
+    "release_blocked": true,
+    "notes": "Update readers first and confirm who reconciles pending payments."
+  }
+}
