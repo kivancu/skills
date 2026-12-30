@@ -1,10 +1,11 @@
 # Signals and limits
 
-`--only` accepts comma-separated names. The first eight run by default.
+`--only` accepts comma-separated names. The first nine run by default.
 
 | Signal | How to interpret a match |
 |---|---|
-| `fix_commit_pattern` | A dotted call has a net removal in three distinct non-merge fix commits. The subject must contain a fix keyword. An edit that keeps the same call count contributes zero. The first deleted line in each matching commit is a lead. |
+| `fix_commit_pattern` | Three distinct non-merge fix subjects contain a net call removal, the same replacement, or the same explicit Python keyword addition. Check each parent and current line before assuming the same intent. |
+| `keyword_convention` | A keyword occurs on at least 75% of four or more comparable dotted Python calls across at least two files, with at least one exception. Calls forwarding arbitrary keywords are excluded. |
 | `repeated_call_chain` | Four calls across at least three files. Python uses syntax trees. JavaScript and TypeScript use text matching. |
 | `silent_exception` | Three Python handlers with only `pass` or ellipsis. Look for intentionally optional operations. |
 | `try_around_call` | The same Python call appears inside at least three protected try bodies and outside at least two. Check propagated exceptions. |
@@ -16,6 +17,8 @@
 | `module_dependency` | Pass `--forbid core:adapters` to identify imports of the adapters module from the core folder. Match roots manually when aliases exist. |
 
 ## Reproducing a result
+
+For Python, compare syntax trees around both sides of each Git hunk. A new keyword must extend the previous set. A changed value alone is ignored. Ambiguous pairings are skipped. A replacement needs a single dotted call on each side. JavaScript and TypeScript replacements use single-line text. The history pass examines at most 30 changed Python files per fix, each with up to 150 hunks and 512 KB per version. `skipped_pairs` includes unparseable or unavailable file versions. Look for unrelated receivers sharing a name. Explicit arguments may be optional by design.
 
 Use `--since 90d`, `--since 6mo` or an ISO date. Adjust `--max-commits`, `--min-fixes` and `--limit` explicitly. The history search covers Python, JavaScript and TypeScript patch lines under the same paths as the code scan. Generated directories, migrations and tests are excluded. Current files larger than 512 KB, binary content, invalid Python and long minified lines can be skipped. Text matches cannot resolve imports or prove control flow.
 

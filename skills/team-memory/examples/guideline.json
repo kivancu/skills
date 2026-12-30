@@ -1,0 +1,14 @@
+{
+  "id": "charge-once",
+  "kind": "guideline",
+  "summary": "Reuse an idempotency key for each order.",
+  "body": "When a response times out, a retry must identify the same payment attempt. Check that every adapter passes the key explicitly.",
+  "source": "Example checkout review 14",
+  "topics": ["payments", "retries"],
+  "paths": ["src/checkout/**"],
+  "rule": {
+    "kind": "require_keyword",
+    "call": "client.charge",
+    "keyword": "idempotency_key"
+  }
+}

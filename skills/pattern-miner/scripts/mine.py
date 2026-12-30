@@ -12,13 +12,13 @@ from pathlib import Path
 
 # Also support python -I, which omits the script directory from sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evolution import PREFERENCE, Current, History, draft  # noqa: E402
 from patterns import (  # noqa: E402
     HISTORY,
     OPTIONAL,
     STATIC,
     Patterns,
     calls_in_line,
-    candidate,
 )
 
 EXTENSIONS = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
@@ -159,6 +159,16 @@ def history(root, args, stats):
         shallow=git(root, "rev-parse", "--is-shallow-repository").strip() == b"true",
     )
     occurrences = defaultdict(list)
+    learned = History()
+    stats["skipped_pairs"] = 0
+
+    def blobs(sha, path):
+        refs = [f"{sha}^:{path}", f"{sha}:{path}"]
+        for ref in refs:
+            if int(git(root, "cat-file", "-s", ref)) > 512_000:
+                raise ValueError("large source")
+        return [git(root, "cat-file", "blob", ref).decode() for ref in refs]
+
     for line in lines[: args.max_commits]:
         sha, subject = line.split("\0", 1)
         if not FIX.search(subject):
@@ -179,21 +189,46 @@ def history(root, args, stats):
             "--",
             *(str(p) for p in args.paths),
         )
-        for name, (path, number) in net_removals(
-            patch.decode(errors="replace"), args.paths
-        ):
-            occurrences[name].append({"commit": sha, "file": path, "line": number})
-    return [
-        candidate(
-            HISTORY,
-            name,
-            f"{name} removed in {len(hits)} fix commits",
-            hits,
-            hint="Inspect the parent lines and replacements. Rule out renames and bulk cleanups.",
+        text = patch.decode(errors="replace")
+        learned.observe(
+            text,
+            sha,
+            lambda path: source(path, args.paths) and not test_file(path),
+            blobs,
+            stats,
         )
-        for name, hits in occurrences.items()
-        if len(hits) >= args.min_fixes
-    ]
+        for name, (path, number) in net_removals(text, args.paths):
+            occurrences[name].append({"commit": sha, "file": path, "line": number})
+    return learned.candidates(args.min_fixes, occurrences)
+
+
+def connect(results, args):
+    if args.impact:
+        report = json.loads(args.impact.read_text(encoding="utf-8"))
+        if not isinstance(report, dict) or report.get("schema") != "what-breaks/v1":
+            raise ValueError("expected what-breaks/v1")
+        files = set(report["changed"]) | {e["file"] for e in report["impact"]["edges"]}
+        if not files:
+            files.update(lead["locator"].rsplit(":", 1)[0] for lead in report["leads"])
+        for item in results:
+            item["overlap"] = sorted(
+                files
+                & {e["file"] for e in item["evidence"] + item.get("remaining", [])}
+            )
+    if args.memory:
+        report = json.loads(args.memory.read_text(encoding="utf-8"))
+        if not isinstance(report, dict) or report.get("schema") != "team-memory/v1":
+            raise ValueError("expected team-memory/v1")
+        for item in results:
+            item["recorded_in"] = [
+                e["id"]
+                for e in report["entries"]
+                if e.get("pattern_id") == item["id"]
+                and not any(
+                    flag.startswith(("archived", "superseded", "pending", "conflict"))
+                    for flag in e["flags"]
+                )
+            ]
 
 
 def analyze(args):
@@ -207,10 +242,10 @@ def analyze(args):
             or not (root / path).resolve().is_relative_to(root)
         ):
             raise ValueError("paths must be relative to the repository")
-    enabled = set(args.only.split(",") if args.only else (*STATIC, HISTORY))
+    enabled = set(args.only.split(",") if args.only else (*STATIC, HISTORY, PREFERENCE))
     if args.forbid:
         enabled.add("module_dependency")
-    if enabled - set((*STATIC, *OPTIONAL, HISTORY)):
+    if enabled - set((*STATIC, *OPTIONAL, HISTORY, PREFERENCE)):
         raise ValueError("unknown miner, see --help")
     rules = []
     for rule in args.forbid:
@@ -227,8 +262,9 @@ def analyze(args):
             results.extend(history(root, args, stats))
         else:
             stats["history"] = "no Git checkout"
-    if enabled - {HISTORY}:
+    if enabled - {HISTORY} or results:
         analyzer = Patterns(enabled, rules)
+        current = Current()
         paths = [rel for rel in local_paths(root, has_git) if source(rel, [])]
         tests = {
             Path(p)
@@ -257,31 +293,89 @@ def analyze(args):
                 ):
                     stats["skipped_files"] += 1
                     continue
-                analyzer.observe(rel, text, tests)
+                if results or PREFERENCE in enabled:
+                    current.observe(rel, text)
+                if enabled - {HISTORY, PREFERENCE}:
+                    analyzer.observe(rel, text, tests)
                 stats["source_files"] += 1
             except (OSError, UnicodeError, SyntaxError, RecursionError):
                 stats["skipped_files"] += 1
         results.extend(analyzer.collect())
+        current.attach(results, PREFERENCE in enabled)
         stats["limits"] = sorted(analyzer.limits)
     decisions = {}
     if args.triage:
         decisions = json.loads(args.triage.read_text(encoding="utf-8"))
-        if not isinstance(decisions, dict) or any(
-            x not in ("accept", "defer", "reject") for x in decisions.values()
-        ):
+        if not isinstance(decisions, dict):
             raise ValueError("triage must map ids to accept, defer or reject")
+        for value in decisions.values():
+            state = value if isinstance(value, dict) else {"decision": value}
+            ignored = state.get("ignore_files", [])
+            if (
+                state.get("decision") not in ("accept", "defer", "reject", "review")
+                or not isinstance(ignored, list)
+                or not all(
+                    isinstance(f, str)
+                    and f
+                    and not Path(f).is_absolute()
+                    and ".." not in Path(f).parts
+                    and not re.search(r"[?*\[\]\n\r]", f)
+                    for f in ignored
+                )
+            ):
+                raise ValueError("invalid triage decision or ignore_files")
     for item in results:
-        item["decision"] = decisions.get(item["id"], "review")
-    results.sort(key=lambda c: (-c["score"], c["id"]))
+        state = decisions.get(item["id"], "review")
+        if isinstance(state, dict):
+            if "remaining" in item:
+                sites = item["remaining"]
+                item["remaining"] = [
+                    e for e in sites if e["file"] not in state.get("ignore_files", [])
+                ]
+                item["ignored"] = len(sites) - len(item["remaining"])
+                item["ignore_files"] = state.get("ignore_files", [])
+            state = state["decision"]
+        item["decision"] = state
+        if "remaining" in item:
+            item["remaining_count"] = len(item["remaining"])
+            item["remaining"] = item["remaining"][:100]
+    connect(results, args)
+    results.sort(
+        key=lambda c: (
+            not c.get("overlap"),
+            not c.get("remaining"),
+            -c["score"],
+            c["id"],
+        )
+    )
     stats["rejected"] = sum(c["decision"] == "reject" for c in results)
     visible = [c for c in results if c["decision"] != "reject"]
     stats["omitted_candidates"] = max(0, len(visible) - args.limit)
-    return {"coverage": stats, "candidates": visible[: args.limit]}
+    return {
+        "schema": "pattern-miner/v1",
+        "coverage": stats,
+        "candidates": visible[: args.limit],
+    }
 
 
 def markdown(result):
     print("# Pattern candidates\n")
-    print("Coverage", json.dumps(result["coverage"], sort_keys=True))
+    stats = result["coverage"]
+    print(
+        f"**Source files** {stats['source_files']} · **History** {stats['history']} · **Commits** {stats.get('commits', 0)} · **Fix subjects** {stats.get('fixes', 0)}"
+    )
+    for key in (
+        "shallow",
+        "truncated_history",
+        "skipped_files",
+        "skipped_pairs",
+        "rejected",
+        "omitted_candidates",
+    ):
+        if stats.get(key):
+            print(f"- {key.replace('_', ' ')} · {stats[key]}")
+    for note in stats.get("limits", []):
+        print("- " + note)
     for hit in result["candidates"]:
         print(f"\n## {hit['title']}\n")
         print(
@@ -290,7 +384,20 @@ def markdown(result):
         for ev in hit["evidence"][:5]:
             commit = ev["commit"][:10] + "^:" if "commit" in ev else ""
             line = f":{ev['line']}" if "line" in ev else ""
-            print(f"- `{commit}{ev['file']}{line}`")
+            after = (
+                f" → `{ev['commit'][:10]}:{ev['file']}:{ev['after_line']}`"
+                if "after_line" in ev
+                else ""
+            )
+            print(f"- `{commit}{ev['file']}{line}`" + after)
+        if hit.get("remaining"):
+            print(f"\n**Remaining calls to review** {hit['remaining_count']}")
+            for ev in hit["remaining"][:5]:
+                print(f"- `{ev['file']}:{ev['line']}`")
+        if hit.get("overlap"):
+            print("Changed or impacted files ·", ", ".join(hit["overlap"]))
+        if hit.get("recorded_in"):
+            print("Recorded in ·", ", ".join(hit["recorded_in"]))
         print("\n" + hit["review"])
     if not result["candidates"]:
         print("\nNo candidates met the thresholds in this scope.")
@@ -301,7 +408,8 @@ def main():
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument(
         "--only",
-        help="Comma-separated names: " + ", ".join((*STATIC, HISTORY, *OPTIONAL)),
+        help="Comma-separated names: "
+        + ", ".join((*STATIC, HISTORY, PREFERENCE, *OPTIONAL)),
     )
     parser.add_argument("--paths", type=Path, nargs="+", default=[])
     parser.add_argument("--since", type=since, default="2y")
@@ -313,12 +421,21 @@ def main():
     )
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--triage", type=Path)
-    parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    parser.add_argument("--impact", type=Path)
+    parser.add_argument("--memory", type=Path)
+    parser.add_argument("--candidate")
+    parser.add_argument(
+        "--format",
+        choices=("markdown", "json", "agents", "claude", "semgrep"),
+        default="markdown",
+    )
     args = parser.parse_args()
     if min(args.limit, args.min_fixes, args.max_commits) < 1:
         parser.error("limits must be positive")
     result = analyze(args)
-    if args.format == "json":
+    if args.format in ("agents", "claude", "semgrep"):
+        print(draft(result["candidates"], args.format, args.candidate))
+    elif args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         markdown(result)
@@ -327,5 +444,12 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as error:
         sys.exit(f"error: {error}")

@@ -1,15 +1,42 @@
 # Skills for codebase decisions
 
-Which client breaks if an API returns a new status? Why did three fixes remove the same call? Did the team already settle the retry policy?
+A payment times out. Three adapters already pass an idempotency key. The fourth still retries without one. The latest patch also changes the receipt status from `failed` to `pending`. Which user flow breaks, which team decision applies, and what should you test?
 
-These [Agent Skills](https://agentskills.io/specification) give Claude Code, Codex and Gemini CLI a way to answer with files, commits and recorded decisions. Each folder works on its own.
-
-| Skill | Ask your agent | What you get |
+| Install one skill | Ask your agent | Inspect the result |
 |---|---|---|
-| [what-breaks](skills/what-breaks/SKILL.md) | “What would break if we returned `pending` instead of `failed`?” | Affected consumers, evidence, unknowns and focused checks. [Sample report](skills/what-breaks/examples/report.md) |
-| [pattern-miner](skills/pattern-miner/SKILL.md) | “What mistake do we keep fixing?” | Ranked candidates with file locations and supporting commits. [Git demo](skills/pattern-miner/examples/demo.py) |
-| [team-memory](skills/team-memory/SKILL.md) | “What decisions does this diff touch?” | Relevant decisions, trade-offs, conflicts and risks stored in the project. [Sample decision](skills/team-memory/examples/decision.json) |
-| [pqc-audit](skills/pqc-audit/SKILL.md) | “Are we ready for post-quantum crypto?” | A measured inventory, a prioritized plan and approval gates for fixes. [Details](#pqc-audit) |
+| [what-breaks](skills/what-breaks/SKILL.md) | “Trace this diff through the callers. Which tests should I run?” | [PR draft with a Mermaid graph](skills/what-breaks/examples/impact.md) |
+| [pattern-miner](skills/pattern-miner/SKILL.md) | “We fixed this three times. Where did we miss it?” | [Before-and-after evidence, outliers and rule drafts](skills/pattern-miner/references/rules.md) |
+| [team-memory](skills/team-memory/SKILL.md) | “Which decisions apply after this file moved?” | [A project decision](skills/team-memory/examples/decision.json) and [a checkable guideline](skills/team-memory/examples/guideline.json) |
+| [pqc-audit](skills/pqc-audit/SKILL.md) | “Are we ready for post-quantum crypto?” | [Inventory and rollout plan](#pqc-audit) |
+
+Each [Agent Skill](https://agentskills.io/specification) is self-contained. The first three can also exchange local JSON reports. Install only what you use.
+
+## Run the checkout demo
+
+From a clone of this repository, with Python 3.10+ and Git, run one command. No AI client, API key, package install or external service is needed.
+
+```bash
+python3 examples/checkout.py
+```
+
+The [demo](examples/checkout.py) builds a throwaway Git history, simulates a reviewed guideline, then changes one return value. The [combined review](examples/pull-request.md) links two separate findings to source lines.
+
+- **Introduced by this change** — `receipt.py:4` indexes a table that has no `pending` key. A timeout can raise `KeyError`.
+- **Already present** — `mobile.py:2` still omits the idempotency key added in three other adapters. Decide whether that exception is intentional.
+
+```mermaid
+flowchart LR
+  A["Three payment fixes"] --> B["Pattern Miner"]
+  B --> C["One unpatched caller"]
+  B --> D["Team reviews the rule"]
+  D --> E["Team Memory"]
+  F["One-line status change"] --> G["What Breaks"]
+  C --> G
+  E --> G
+  G --> H["Receipt risk and a test to run"]
+```
+
+**Tested on Click, Flask and Express.** On 30 historical fixes held back from development, the scan found at least one test file edited upstream in 21 cases. In 20 it appeared in the top three. Nine fixes had no matching test suggestion. [See the method, false positives and replay instructions](examples/replay.md).
 
 ## Install one skill
 
@@ -42,44 +69,63 @@ gemini skills install https://github.com/kivancu/skills --path skills/what-break
 
 **Manual install** — copy one complete `skills/<name>/` folder into `.agents/skills/` in your project or into the skills directory of your preferred client. Keep its scripts, references and examples together.
 
-## Try the examples locally
+## Try any skill independently
 
-From a checkout of this repository, run any example independently. The examples use synthetic data. The history and memory demos create disposable projects.
+Run each example from this repository root. The demos use synthetic data in disposable directories.
 
 ### What Breaks
 
-> Use `$what-breaks` to check this payment timeout change. Which readers still assume a terminal status? Give me a release check for each risk.
-
-The [example checkout](skills/what-breaks/examples/shop/checkout.py) returns `pending`. Its [receipt renderer](skills/what-breaks/examples/shop/receipt.py) accepts only `paid` and `failed`, so a timeout raises `KeyError`. The external reconciliation job remains an open question.
+> Use `$what-breaks` to find direct and indirect consumers, flag changed API contracts and give me a PR draft with test locations. Show which parts are inferred.
 
 ```bash
-python3 skills/what-breaks/scripts/impact.py scan --repo skills/what-breaks/examples/shop --symbol capture_status
-python3 skills/what-breaks/scripts/impact.py render skills/what-breaks/examples/report.json --repo skills/what-breaks/examples/shop
+python3 skills/what-breaks/examples/demo.py
+python3 skills/what-breaks/scripts/impact.py scan --repo /path/to/repo --base HEAD --format pr
 ```
 
-The agent investigates the change. The scanner finds possible references. The renderer checks that cited files and lines exist and that the report is internally consistent. A reviewer still needs to judge the reasoning. [How the nine areas work](skills/what-breaks/references/review.md)
+A body-only edit can change a contract. Python syntax trees recover the enclosing producer and trace callers through imports, aliases and simple re-exports. The helper also flags enum, database and event edits. JavaScript and TypeScript matching is heuristic. See [limits and formats](skills/what-breaks/references/scan.md). Compare the [automatic draft](skills/what-breaks/examples/impact.md) with a [reviewed nine-area report](skills/what-breaks/examples/report.md).
 
 ### Pattern Miner
 
-> Use `$pattern-miner` on the last six months of fixes. Which repeated changes justify a regression test? Show me the commits and one possible false positive.
+> Use `$pattern-miner` to find repeated fixes, check the remaining sites and show one counterexample before recommending a rule.
 
 ```bash
-python3 skills/pattern-miner/examples/demo.py
+python3 skills/pattern-miner/examples/demo.py --keyword
+python3 skills/pattern-miner/examples/demo.py --keyword --format semgrep
 ```
 
-Three adapters replace `client.charge` in three separate fixes. The demo groups those changes into one review candidate. It points to the deleted lines in each parent revision. Real scans also look for duplicated blocks, inconsistent exception handling and missing test filenames. [Signals and limits](skills/pattern-miner/references/signals.md)
+Three fixes add `idempotency_key`. A fourth adapter still calls `client.charge` without it. Omit `--keyword` to try a method replacement. [Inspect all signals](skills/pattern-miner/references/signals.md) or [feed back exceptions and draft AGENTS.md, CLAUDE.md or Semgrep guidance](skills/pattern-miner/references/rules.md). Drafts go to stdout. Running Semgrep itself is optional.
 
 ### Team Memory
 
-> Use `$team-memory` to recall decisions for `src/checkout/receipt.py`. Show me the rationale and anything still disputed.
+> Use `$team-memory` to brief a new teammate. Explain what we decided, what's disputed and where the code diverges.
 
 ```bash
 python3 skills/team-memory/examples/demo.py
+python3 skills/team-memory/scripts/memory.py suggest --repo /path/to/repo --commit HEAD
 ```
 
-The receipt change brings back the decision to wait for reconciliation before offering another payment. The example checks the generated index, core decisions and risk register.
+The demo retrieves a payment decision, checks a missing keyword and prints an onboarding brief. In your project, `suggest` proposes a record from a commit, local PR export, pattern or impact report. `capture` previews it. Only a reviewed `--write` saves project Markdown under `docs/memory/`. Use `doctor` and `check` for stale scopes, conflicts and mismatches. [Record format](skills/team-memory/references/records.md) · [Workflows](skills/team-memory/references/workflows.md)
 
-In a real project, `capture` previews by default. An approved `--write` saves Markdown under `docs/memory/`. Share those files through your normal Git review so teammates and other tools can read them. [Record format and maintenance](skills/team-memory/references/records.md)
+## Connect the three with files
+
+Use this only when you want a joint review. Point `repo` at a project with an existing decision store and a tracked working-tree change. The example reads that project and saves reports to a fresh temporary folder. Look at [the combined demo](examples/checkout.py) to see a first decision created in isolation.
+
+```bash
+repo=/path/to/repo
+out=$(mktemp -d)
+python3 skills/what-breaks/scripts/impact.py scan --repo "$repo" --base HEAD > "$out/scan.json"
+python3 skills/team-memory/scripts/memory.py diff --repo "$repo" --impact "$out/scan.json" --json > "$out/memory.json"
+python3 skills/pattern-miner/scripts/mine.py --repo "$repo" --impact "$out/scan.json" --memory "$out/memory.json" --format json > "$out/patterns.json"
+python3 skills/what-breaks/scripts/impact.py scan --repo "$repo" --base HEAD --patterns "$out/patterns.json" --memory "$out/memory.json" --format pr
+```
+
+To propose a new guideline, select an ID with a `rule` in `patterns.json`. Review the suggested file scope, evidence, rationale and exceptions before authorizing a save.
+
+```bash
+python3 skills/team-memory/scripts/memory.py suggest --repo "$repo" --patterns "$out/patterns.json" --candidate ID
+```
+
+Each tool accepts explicitly supplied files only. Use reports from the same checkout and rerun them after changes. JSON may include internal paths, short contract labels and decision bodies. Review it before sharing. No command here posts a PR review, adopts a convention or changes global agent settings.
 
 ## pqc-audit
 
@@ -154,6 +200,8 @@ skills/<name>/SKILL.md            the skill (Agent Skills spec frontmatter only)
 skills/<name>/references/         loaded on demand
 skills/<name>/scripts/            optional local tools
 skills/<name>/examples/           sample inputs and runnable demos
+examples/                         optional combined review and real project results
+tests/                            offline unit tests and local Git replay
 skills/<name>/evals/              test cases (claude plugin eval layout); not part of the installed skill
 ```
 

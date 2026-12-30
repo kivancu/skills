@@ -13,6 +13,17 @@ from functools import cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from awareness import (  # noqa: E402
+    aliases,
+    artifact,
+    commit,
+    draft,
+    git,
+    impact_paths,
+    onboard,
+    source_files,
+)
+from awareness import inspect as audit_entries
 from records import (  # noqa: E402
     STORE,
     check,
@@ -47,26 +58,10 @@ def matches(path, pattern):
 def changes(root, base, head):
     check((root / ".git").exists(), "choose a Git root or provide explicit files")
 
-    def git(*args):
-        result = subprocess.run(
-            ["git", "--no-pager", "-C", str(root), *args],
-            capture_output=True,
-            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1"},
-            timeout=30,
-        )
-        check(result.returncode == 0, "could not read the requested Git diff")
-        return result.stdout
-
-    def commit(rev):
-        return (
-            git("rev-parse", "--verify", "--end-of-options", rev + "^{commit}")
-            .decode()
-            .strip()
-        )
-
-    left = commit(base)
-    diff = left + "..." + commit(head) if head else left
+    left = commit(root, base)
+    diff = left + "..." + commit(root, head) if head else left
     paths = git(
+        root,
         "diff",
         "--no-renames",
         "--no-ext-diff",
@@ -79,8 +74,12 @@ def changes(root, base, head):
     return [os.fsdecode(p) for p in paths.split(b"\0") if p]
 
 
-def select(items, paths, topics, teams, limit, history, is_diff):
+def select(
+    items, paths, topics, teams, limit, history, is_diff, renames=None, all_active=False
+):
     replaced, active = graph(items)
+    renames = renames or {}
+    matched_paths = {}
     scores = {}
     reasons = {}
     mandatory = set()
@@ -88,11 +87,21 @@ def select(items, paths, topics, teams, limit, history, is_diff):
     for key, e in items.items():
         if key not in active and not history:
             continue
-        hits = [g for g in e["paths"] if any(matches(p, g) for p in paths)]
+        hits = set()
+        matched_paths[key] = []
+        for p in paths:
+            match = {
+                g
+                for g in e["paths"]
+                if matches(p, g) or any(matches(old, g) for old in renames.get(p, ()))
+            }
+            if match:
+                matched_paths[key].append(p)
+                hits.update(match)
         matched_topics = set(topics) & set(e["topics"])
         matched_teams = set(teams) & set(e["teams"])
         core = e["tier"] == 0 and not pending(e) and key in active and not active[key]
-        if not (hits or matched_topics or matched_teams):
+        if not all_active and not (hits or matched_topics or matched_teams):
             if is_diff or (requested and not core) or (e["tier"] == 2 and not history):
                 continue
         score = max(
@@ -110,7 +119,7 @@ def select(items, paths, topics, teams, limit, history, is_diff):
         reasons[key] = sorted(set(hits) | matched_topics | matched_teams) or [
             "core" if core else "recent"
         ]
-        if core or e.get("risk") or active.get(key):
+        if all_active or core or e.get("risk") or active.get(key):
             mandatory.add(key)
     ordered = sorted(scores, key=lambda k: (-scores[k], k))
     if history:
@@ -145,26 +154,71 @@ def select(items, paths, topics, teams, limit, history, is_diff):
                 **e,
                 "file": (STORE / location(e)).as_posix(),
                 "flags": tags,
+                "matched_paths": matched_paths.get(key, []),
                 "matched": reasons[key],
             }
         )
     return {"entries": results, "also_related": [k for k in ordered if k not in chosen]}
 
 
-def recall(items, root, args):
+def evaluate(items, root, args):
     diff = args.command == "diff"
-    paths = args.paths
+    inventory = args.command in ("check", "doctor")
+    paths = source_files(root) if inventory else args.paths
+    renames = aliases(root, args.rename_depth, getattr(args, "head", None))
     if diff:
         check(
-            not paths or (not args.base and not args.head),
+            not (paths and args.impact)
+            and (not (paths or args.impact) or (not args.base and not args.head)),
             "choose explicit files or Git revisions",
         )
-        paths = paths or changes(root, args.base or "HEAD", args.head)
-    result = select(
-        items, paths, args.topics, args.teams, args.limit, args.history, diff
+        paths = (
+            impact_paths(artifact(args.impact, "what-breaks/v1"))
+            if args.impact
+            else paths or changes(root, args.base or "HEAD", args.head)
+        )
+    check(
+        all(not Path(p).is_absolute() and ".." not in Path(p).parts for p in paths),
+        "use repository-relative paths",
     )
+    result = select(
+        items,
+        paths,
+        args.topics,
+        args.teams,
+        args.limit,
+        args.history,
+        diff,
+        renames,
+        inventory,
+    )
+    result["schema"] = "team-memory/v1"
+    if diff and args.head:
+        result.update(
+            checks=[],
+            warnings=["Historical diff. Code checks require the matching checkout."],
+        )
+    else:
+        result.update(
+            audit_entries(
+                root,
+                result["entries"],
+                paths,
+                renames,
+                matches,
+                args.stale_days,
+                inventory,
+            )
+        )
+    return result
+
+
+def recall(items, root, args):
+    result = evaluate(items, root, args)
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
+        if args.strict and (result["checks"] or result["warnings"]):
+            raise SystemExit(1)
         return
     for entry in result["entries"]:
         print(f"## {entry['id']} · {entry['summary']}")
@@ -178,6 +232,14 @@ def recall(items, root, args):
         print("No decisions matched the requested scope.")
     if result["also_related"]:
         print("Also related ·", ", ".join(result["also_related"]))
+    for note in result["warnings"]:
+        print("Review ·", note)
+    for finding in result["checks"]:
+        print(
+            f"Check · {finding['id']} · {finding['file']}:{finding['line']} · {finding['reason']}"
+        )
+    if args.strict and (result["checks"] or result["warnings"]):
+        raise SystemExit(1)
 
 
 def plan(store, items, args, *, announce=True):
@@ -253,13 +315,19 @@ def run(args):
             not folder.is_symlink() and (not folder.exists() or folder.is_dir()),
             "memory directories must be local directories without symlinks",
         )
-    if args.command in ("recall", "diff"):
+    if args.command == "suggest":
+        print(json.dumps(draft(root, args), indent=2, ensure_ascii=False))
+        return
+    if args.command in ("recall", "diff", "onboard", "check"):
         check(args.limit > 0, "limit must be positive")
         check(
             (store / "entries").is_dir(),
             "no team memory here. Check the repository root.",
         )
-        recall(read_entries(store), root, args)
+        if args.command == "onboard":
+            onboard(read_entries(store), args.limit)
+        else:
+            recall(read_entries(store), root, args)
         return
     if args.command == "doctor":
         check((store / "entries").is_dir(), "no team memory here")
@@ -273,7 +341,18 @@ def run(args):
             tags = flags(items[key], active[key])
             if tags:
                 print(key, " · ".join(tags))
-        print(f"OK · {len(items)} entries, {len(active)} active")
+        audit = evaluate(items, root, args)
+        for warning in audit["warnings"]:
+            print("Review ·", warning)
+        for hit in audit["checks"]:
+            print(
+                f"Review · {hit['id']} · {hit['file']}:{hit['line']} · {hit['reason']}"
+            )
+        print(
+            f"Index consistent · {len(items)} entries, {len(active)} active · Items to review {len(audit['warnings']) + len(audit['checks'])}"
+        )
+        if args.strict and (audit["warnings"] or audit["checks"]):
+            raise SystemExit(1)
         return
     if args.command == "index":
         check((store / "entries").is_dir(), "no team memory here")
@@ -308,18 +387,46 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("init", "capture", "recall", "diff", "index", "doctor"):
+    for name in (
+        "init",
+        "capture",
+        "recall",
+        "diff",
+        "index",
+        "doctor",
+        "check",
+        "onboard",
+        "suggest",
+    ):
         p = sub.add_parser(name)
         p.add_argument("--repo", type=Path, default=Path.cwd())
         if name in ("init", "capture", "index"):
             p.add_argument("--write", action="store_true", help="apply the preview")
         if name == "capture":
             p.add_argument("--input", type=Path, required=True)
+        if name == "suggest":
+            source = p.add_mutually_exclusive_group(required=True)
+            source.add_argument("--patterns", type=Path)
+            source.add_argument("--pr", type=Path)
+            source.add_argument("--commit")
+            source.add_argument("--impact", type=Path)
+            p.add_argument("--candidate")
+            p.add_argument("--id")
+            p.add_argument("--paths", nargs="+")
+            p.add_argument("--topics", nargs="+", default=["review"])
+        if name in ("recall", "diff", "doctor", "check"):
+            p.add_argument("--rename-depth", type=int, default=300)
+            p.add_argument("--stale-days", type=int, default=365)
+            p.add_argument("--strict", action="store_true")
+            p.set_defaults(topics=[], teams=[], history=False, paths=[])
         if name in ("recall", "diff"):
             p.add_argument("--paths", "--files", nargs="+", default=[])
+        if name in ("recall", "diff", "onboard", "check", "doctor"):
             p.add_argument("--limit", type=int, default=5)
+        if name in ("recall", "diff", "check"):
             p.add_argument("--json", action="store_true")
         if name == "diff":
+            p.add_argument("--impact", type=Path)
             p.add_argument("--base")
             p.add_argument("--head")
             p.set_defaults(topics=[], teams=[], history=False)
@@ -327,11 +434,21 @@ def main():
             p.add_argument("--topics", nargs="+", default=[])
             p.add_argument("--teams", nargs="+", default=[])
             p.add_argument("--history", action="store_true")
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if getattr(args, "rename_depth", 0) < 0 or getattr(args, "stale_days", 0) < 0:
+        parser.error("use nonnegative history and age limits")
+    run(args)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, TypeError, OSError, subprocess.SubprocessError) as exc:
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as exc:
         sys.exit(f"error: {exc}")

@@ -14,6 +14,7 @@ One record lives at `docs/memory/entries/<team>/YYYY-MM-<id>.md`. Shared and tie
 | `conflicts_with`, `depends_on` | Lists of existing IDs. A conflict is visible from both sides. Recall also follows immediate dependencies. |
 | `supersedes` | ID of an active predecessor. Include the prior core or multi-team decision's teams and their approvals. The original stays in history. |
 | `status` | Active by default. An explicitly retired record can be marked `archived` in a reviewed edit. |
+| `pattern_id`, `rule` | Optional link to the reviewed pattern and a scoped call check. See [checks and drafts](workflows.md). |
 
 ## Maintenance
 

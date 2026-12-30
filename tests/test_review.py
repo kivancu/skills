@@ -1,0 +1,249 @@
+"""Functional tests for caller tracing, change inference, ranking and draft quality."""
+
+import json
+
+from support import Sandbox
+
+
+class Tracing(Sandbox):
+    name = "what-breaks"
+    script = "scripts/impact.py"
+
+    def setUp(self):
+        super().setUp()
+        self.git("init", "-q")
+
+    def scan(self, *args, fail=False):
+        return self.cli("scan", "--repo", self.repo, "--base", "HEAD", *args, fail=fail)
+
+    def test_return_only_rename_aliased_multihop_and_mapping_risk(self):
+        p = self.write("src/shop/status.py", 'def state():\n    return "failed"\n')
+        self.write("src/shop/__init__.py", "from .status import state as status\n")
+        self.write("src/other.py", "def state():\n    return 42\n")
+        self.write(
+            "src/shop/ui.py",
+            'from shop import status as read\nlabels={"failed":"retry"}\ndef show():\n    return labels[read()]\n',
+        )
+        self.write(
+            "src/shop/handler.py",
+            "from .ui import show\ndef receipt():\n    return show()\n",
+        )
+        self.write(
+            "tests/test_receipt.py",
+            "import shop.handler as h\ndef test_render():\n    assert h.receipt()\n",
+        )
+        self.write("tests/test_other.py", "from other import state\nassert state()\n")
+        self.commit("initial status")
+        p.write_text('def state():\n    return "pending"\n')
+        report = json.loads(self.scan().stdout)["impact"]
+        self.assertEqual(report["producers"], ["src/shop/status.py:state"])
+        self.assertEqual([e["depth"] for e in report["edges"]], [1, 2, 3])
+        self.assertEqual(
+            [e["file"] for e in report["tests"]], ["tests/test_receipt.py"]
+        )
+        self.assertEqual(
+            report["risks"],
+            [{"file": "src/shop/ui.py", "line": 4, "missing": ["pending"]}],
+        )
+        self.assertEqual(report["contracts"][0]["removed"], ["failed"])
+        reduced = json.loads(self.scan("--depth", "1").stdout)["impact"]
+        self.assertFalse(reduced["tests"])
+        self.assertTrue(reduced["limits"])
+        self.assertIn("n0 --> n1", self.scan("--format", "mermaid").stdout)
+        pr = self.scan("--format", "pr").stdout
+        self.assertIn("src/shop/ui.py:4", pr)
+        self.assertIn("tests/test_receipt.py:3", pr)
+        self.assertNotIn("labels[read()]", pr)
+
+    def test_predicate_labels_are_not_outputs_and_direct_lookup_excludes_other_maps(
+        self,
+    ):
+        src = self.write(
+            "view.py",
+            'LABELS={"pending":"Waiting"}\nOTHER={"processing":"Other"}\ndef status(s):\n    return s\ndef page(s):\n    return LABELS[status(s)]\n',
+        )
+        self.commit("initial")
+        src.write_text(
+            src.read_text().replace(
+                "return s\n", 'return "processing" if s=="pending" else s\n'
+            )
+        )
+        data = json.loads(self.scan().stdout)["impact"]
+        self.assertEqual(data["contracts"][0]["added"], ["processing"])
+        self.assertEqual(
+            data["risks"], [{"file": "view.py", "line": 6, "missing": ["processing"]}]
+        )
+
+    def test_database_enum_event_and_sensitive_fields(self):
+        enums = self.write(
+            "model.py", "from enum import Enum\nclass State(Enum):\n    OLD='old'\n"
+        )
+        self.write(
+            "reader.py", "from model import State\ndef label():\n    return State.OLD\n"
+        )
+        events = self.write(
+            "events.py",
+            'def publish(bus):\n    bus.emit("paid")\n    return {"token":"hiddenvalue"}\n',
+        )
+        sql = self.write("db.sql", "CREATE TABLE orders (id INTEGER)\n")
+        self.commit("base")
+        enums.write_text(enums.read_text().replace("OLD='old'", "NEW='new'"))
+        events.write_text(
+            events.read_text()
+            .replace("paid", "pending")
+            .replace("hiddenvalue", "privatevalue")
+        )
+        sql.write_text("ALTER TABLE orders ADD COLUMN status TEXT\n")
+        result = self.scan()
+        data = json.loads(result.stdout)["impact"]
+        self.assertIn("reader.py", {e["file"] for e in data["edges"]})
+        self.assertEqual(
+            {c["kind"] for c in data["contracts"]},
+            {"database", "enum", "event", "response"},
+        )
+        self.assertNotIn("privatevalue", result.stdout)
+        self.assertNotIn("hiddenvalue", result.stdout)
+
+    def test_test_candidates_survive_raw_limit_and_avoid_other_receivers(self):
+        src = self.write(
+            "lib/respond.js", "res.send = function send(x) {\n    return true\n}\n"
+        )
+        self.write("test/aa.js", "other.send()\n" * 16)
+        self.write("test/ab.js", "res.send()\n" * 15)
+        self.write("test/res.send.js", "res.send(1)\n")
+        self.commit("baseline")
+        src.write_text(src.read_text().replace("true", "false"))
+        data = json.loads(self.scan("--limit", "1").stdout)
+        self.assertTrue(data["truncated"])
+        self.assertEqual(data["impact"]["tests"][0]["file"], "test/res.send.js")
+        self.assertEqual(data["impact"]["tests"][0]["resolution"], "text")
+        self.assertEqual(len(json.loads(self.scan().stdout)["impact"]["tests"]), 2)
+
+    def test_cycles_terminate_and_bad_context_fails(self):
+        src = self.write(
+            "lib.py", "def a():\n    return b()\ndef b():\n    return a()\n"
+        )
+        self.commit("mutually recursive")
+        src.write_text(src.read_text().replace("return b()", "return b()+1"))
+        self.assertEqual(len(json.loads(self.scan().stdout)["impact"]["edges"]), 2)
+        self.scan("--depth", "0", fail=True)
+        for option in ("--memory", "--patterns"):
+            self.scan(
+                option, self.json_file("wrong.json", {"schema": "other/v1"}), fail=True
+            )
+
+    def test_historical_tests_are_weak_evidence_from_the_base_only(self):
+        records = []
+        for i in range(3):
+            self.write("service.py", f"def price():\n    return {i}\n")
+            self.write("tests/test_store.py", f"assert api.total() == {i}\n")
+            records.append(self.commit("update store"))
+        self.write("service.py", "def price():\n    return 3\n")
+        hit = json.loads(self.scan().stdout)["impact"]["tests"][0]
+        self.assertEqual(
+            (hit["file"], hit["line"], hit["resolution"]),
+            ("tests/test_store.py", None, "co-change"),
+        )
+        self.assertEqual(set(hit["examples"]), set(records))
+        self.assertEqual(
+            json.loads(self.scan("--history", "0").stdout)["impact"]["tests"], []
+        )
+        self.assertIn("changed together in 3", self.scan("--format", "pr").stdout)
+        prior = json.loads(
+            self.cli("scan", "--repo", self.repo, "--base", records[1]).stdout
+        )
+        self.assertFalse(prior["impact"]["tests"])
+
+
+class Evolution(Sandbox):
+    name = "pattern-miner"
+    script = "scripts/mine.py"
+
+    def data(self, *args):
+        return json.loads(
+            self.cli("--repo", self.repo, "--format", "json", *args).stdout
+        )
+
+    def adapters(self):
+        self.git("init", "-q")
+        for method in ["a", "b", "c", "d"]:
+            self.write(f"{method}.py", "client.charge(\n    order,\n)\n")
+        self.write("dynamic.py", "client.charge(order, **options)\n")
+        self.write("other.py", "client.reverse(order)\n")
+        self.commit("add the adapters")
+        for method in ["a", "b", "c"]:
+            self.write(
+                f"{method}.py",
+                "client.charge(\n    order,\n    idempotency_key=order.id,\n)\n",
+            )
+            self.commit("fix: deduplicate orders")
+
+    def test_three_argument_changes_and_one_outlier(self):
+        self.adapters()
+        data = self.data()
+        fixes = [c for c in data["candidates"] if c["miner"] == "fix_commit_pattern"]
+        self.assertEqual(len(fixes), 1)
+        candidate = fixes[0]
+        self.assertEqual(
+            candidate["rule"],
+            {
+                "kind": "require_keyword",
+                "call": "client.charge",
+                "keyword": "idempotency_key",
+            },
+        )
+        self.assertEqual(candidate["remaining"], [{"file": "d.py", "line": 1}])
+        self.assertEqual(candidate["fix_commits"], 3)
+        for hit in candidate["evidence"]:
+            before = self.git("show", hit["commit"] + "^:" + hit["file"])
+            after = self.git("show", hit["commit"] + ":" + hit["file"])
+            self.assertNotIn("idempotency_key", before)
+            self.assertIn("idempotency_key", after)
+        self.assertFalse(
+            [c for c in data["candidates"] if c["miner"] == "keyword_convention"]
+        )
+
+    def test_rule_feedback_and_machine_readable_drafts(self):
+        self.adapters()
+        hit = self.data("--only", "keyword_convention")["candidates"][0]
+        self.assertEqual(hit["remaining_count"], 1)
+        triage = self.json_file(
+            "triage.json", {hit["id"]: {"decision": "accept", "ignore_files": ["d.py"]}}
+        )
+        args = ["--only", "keyword_convention", "--triage", triage]
+        filtered = self.data(*args)["candidates"][0]
+        self.assertEqual((filtered["remaining_count"], filtered["ignored"]), (0, 1))
+        for mode in ("agents", "claude", "semgrep"):
+            rendered = self.cli(
+                "--repo", self.repo, *args, "--format", mode, "--candidate", hit["id"]
+            ).stdout
+            self.assertIn("idempotency_key", rendered)
+            self.assertIn("d.py", rendered)
+            if mode == "semgrep":
+                self.assertEqual(
+                    json.loads(rendered)["rules"][0]["paths"]["exclude"], ["d.py"]
+                )
+        self.assertFalse((self.repo / "AGENTS.md").exists())
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_replacement_leaves_known_callers(self):
+        self.git("init", "-q")
+        for stem in "abcd":
+            self.write(stem + ".js", "client.send(x)\n")
+        self.commit("add adapters")
+        for stem in "abc":
+            self.write(stem + ".js", "client.deliver(x)\n")
+            self.commit("fix: deliver reliably")
+        hit = self.data("--only", "fix_commit_pattern")["candidates"][0]
+        self.assertEqual(hit["rule"]["replacement"], "client.deliver")
+        self.assertEqual(hit["remaining"], [{"file": "d.js", "line": 1}])
+
+    def test_constant_value_change_is_not_an_added_keyword(self):
+        self.git("init", "-q")
+        for stem in "abc":
+            self.write(stem + ".py", "client.get(url, timeout=10)\n")
+        self.commit("initial")
+        for stem in "abc":
+            self.write(stem + ".py", "client.get(url, timeout=20)\n")
+            self.commit("fix timeout")
+        self.assertFalse(self.data("--only", "fix_commit_pattern")["candidates"])

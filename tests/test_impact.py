@@ -55,7 +55,7 @@ class Impact(Sandbox):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("KeyError: 'pending'", result.stderr)
 
-    def test_literal_only_change_needs_a_search_term(self):
+    def test_literal_only_change_resolves_the_enclosing_producer(self):
         self.git("init", "-q")
         self.commit("initial")
         self.write(
@@ -64,8 +64,11 @@ class Impact(Sandbox):
         )
         args = ("scan", "--repo", self.repo, "--base", "HEAD")
         result = json.loads(self.cli(*args).stdout)
-        self.assertEqual(result["searched_files"], 0)
-        self.assertIn("--symbol", result["hint"])
+        self.assertEqual(result["symbols"], ["capture_status"])
+        self.assertEqual(result["impact"]["contracts"][0]["added"], ["failed"])
+        self.assertIn(
+            "test_checkout.py", [x["file"] for x in result["impact"]["tests"]]
+        )
         result = json.loads(self.cli(*args, "--symbol", "failed").stdout)
         self.assertIn("receipt.py:5", [r["locator"] for r in result["leads"]])
 

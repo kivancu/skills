@@ -14,6 +14,8 @@ SECRET = re.compile(
     r"""|(?i:\b(?:password|passwd|api[_-]?key|access[_-]?token|secret|client[_-]?secret)["']?\s*[:=]\s*["']?[^\s"',}]{4,})"""
 )
 FIELDS = {
+    "pattern_id",
+    "rule",
     "id",
     "kind",
     "summary",
@@ -129,6 +131,34 @@ def normalize(raw):
                 f"invalid {k}",
             )
     check(data["tier"] != 0 or data["teams"], "core decisions require named teams")
+    if "pattern_id" in data:
+        check(
+            isinstance(data["pattern_id"], str)
+            and re.fullmatch(r"[a-z_]+/[a-f0-9]{16}", data["pattern_id"]),
+            "invalid pattern id",
+        )
+    if "rule" in data:
+        rule = data["rule"]
+        check(data["paths"], "rules require a path scope")
+        check(
+            isinstance(rule, dict)
+            and rule.get("kind") in ("require_keyword", "replace_call"),
+            "unknown rule kind",
+        )
+        field = "keyword" if rule["kind"] == "require_keyword" else "replacement"
+        check(set(rule) == {"kind", "call", field}, "invalid rule fields")
+        for k in ("call", field):
+            name = rule[k]
+            check(
+                isinstance(name, str)
+                and len(name) < 180
+                and (
+                    name.isidentifier()
+                    if k == "keyword"
+                    else re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+", name)
+                ),
+                "invalid rule identifier",
+            )
     return data
 
 

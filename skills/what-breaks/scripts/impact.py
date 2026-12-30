@@ -10,6 +10,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from related import related  # noqa: E402
+from review import context, diagram, review  # noqa: E402
+from tracing import SOURCE, Graph  # noqa: E402
+
 DIMENSIONS = (
     "api_consumer",
     "data_schema",
@@ -74,11 +79,13 @@ def local_file(root, rel):
     return path
 
 
-def scan(root, symbols, base, limit):
+def scan(root, symbols, base, limit, depth, history):
     """Search a working tree. Never print source lines or execute a project helper."""
     require(symbols or base, "provide --symbol or --base")
     changed = []
     inferred = []
+    graph = Graph(symbols, depth, limit)
+    cached = {}
     if base:
         sha = revision(root, base)
         flags = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color"]
@@ -89,6 +96,38 @@ def scan(root, symbols, base, limit):
         ]
         patch = git(root, *flags, "-U0", sha, "--").decode(errors="replace")
         inferred = sorted(set(DECLARATION.findall(patch)))
+        sources = [
+            p
+            for p in changed
+            if Path(p).suffix in SOURCE and not SKIP.intersection(Path(p).parts)
+        ]
+        if len(sources) > 120:
+            graph.notices.add("Detailed change analysis limited to 120 source files")
+        for rel in sources[:120]:
+            try:
+                file = local_file(root, rel)
+                if file.exists() and (
+                    not file.is_file() or file.stat().st_size > MAX_BYTES
+                ):
+                    raise ValueError("oversize")
+                current = file.read_text(encoding="utf-8") if file.exists() else ""
+                blob = git(
+                    root, "--literal-pathspecs", "ls-tree", "-lz", sha, "--", rel
+                )
+                before = ""
+                if blob:
+                    if (
+                        not blob.startswith(b"100")
+                        or int(blob.split(b"\t")[0].split()[-1]) > MAX_BYTES
+                    ):
+                        raise ValueError("non-regular")
+                    before = git(root, "cat-file", "blob", sha + ":" + rel).decode()
+                delta = git(root, "--literal-pathspecs", *flags, "-U0", sha, "--", rel)
+                graph.add(rel, current)
+                cached[rel] = current
+                inferred.extend(sorted(graph.change(rel, before, current, delta)))
+            except (ValueError, OSError, RecursionError):
+                graph.notices.add("Some changed files could not be inspected")
     terms = list(dict.fromkeys(symbols + inferred))
     require(
         all(s.strip() and "\n" not in s and len(s) <= 200 for s in symbols),
@@ -120,11 +159,10 @@ def scan(root, symbols, base, limit):
         ]
         scope = "local files without Git ignore rules"
     hits = []
+    inspected = set()
     skipped = scanned = 0
     truncated = False
     for rel in sorted(set(paths)):
-        if not patterns:
-            break
         name = Path(rel).name.lower()
         if (
             SKIP.intersection(Path(rel).parts)
@@ -138,7 +176,7 @@ def scan(root, symbols, base, limit):
             if not path.is_file() or path.stat().st_size > MAX_BYTES:
                 skipped += 1
                 continue
-            text = path.read_text(encoding="utf-8")
+            text = cached[rel] if rel in cached else path.read_text(encoding="utf-8")
         except (ValueError, OSError):
             skipped += 1
             continue
@@ -146,6 +184,11 @@ def scan(root, symbols, base, limit):
             skipped += 1
             continue
         scanned += 1
+        inspected.add(rel)
+        if rel not in cached and patterns:
+            graph.add(rel, text)
+        if not patterns or truncated:
+            continue
         for number, line in enumerate(text.splitlines(), 1):
             matched = [term for term, regex in patterns.items() if regex.search(line)]
             if not matched:
@@ -154,13 +197,35 @@ def scan(root, symbols, base, limit):
                 truncated = True
                 break
             hits.append({"locator": f"{rel}:{number}", "terms": matched})
-        if truncated:
-            break
+    impact = graph.build()
+    if base and changed:
+        history_data = b""
+        if history:
+            try:
+                history_data = git(
+                    root,
+                    "log",
+                    "--no-merges",
+                    "--no-renames",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--format=%x00commit=%H%x00",
+                    "-z",
+                    "--name-only",
+                    f"--max-count={history}",
+                    sha,
+                    "--",
+                )
+            except (ValueError, subprocess.SubprocessError):
+                impact["limits"].append("Co-change history unavailable")
+        related(impact, inspected, changed, history_data)
     return {
+        "schema": "what-breaks/v1",
+        "impact": impact,
         "scope": scope,
         "hint": None
         if patterns
-        else "No declarations detected. Supply --symbol for changed keys or values.",
+        else "No producers resolved. Supply --symbol for changed keys or values.",
         "changed": changed,
         "symbols": list(patterns),
         "omitted_symbols": max(0, len(terms) - len(patterns)),
@@ -391,6 +456,18 @@ def main():
                 "--base", help="Compare the working tree to this Git revision"
             )
             subparser.add_argument("--limit", default=80, type=int)
+            subparser.add_argument("--depth", default=4, type=int)
+            subparser.add_argument(
+                "--history",
+                default=200,
+                type=int,
+                help="base commits to check for related tests, zero disables",
+            )
+            subparser.add_argument(
+                "--format", choices=["json", "pr", "mermaid"], default="json"
+            )
+            subparser.add_argument("--patterns", type=Path)
+            subparser.add_argument("--memory", type=Path)
         else:
             subparser.add_argument("report", type=Path)
             if command == "render":
@@ -402,7 +479,16 @@ def main():
     require(root.is_dir(), "expected a repository directory")
     if args.command == "scan":
         require(args.limit > 0, "limit must be positive")
-        print(json.dumps(scan(root, args.symbol, args.base, args.limit), indent=2))
+        require(0 < args.depth <= 20, "use a depth of 1 to 20")
+        require(0 <= args.history <= 5000, "history must be between 0 and 5000")
+        result = scan(
+            root, args.symbol, args.base, args.limit, args.depth, args.history
+        )
+        result["context"] = context(result, args.patterns, args.memory)
+        if args.format == "json":
+            print(json.dumps(result, indent=2))
+        else:
+            print((review if args.format == "pr" else diagram)(result))
         return
     report = json.loads(args.report.read_text(encoding="utf-8"))
     refs = validate(report, root)
@@ -426,5 +512,12 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, TypeError, OSError, subprocess.SubprocessError) as exc:
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as exc:
         sys.exit(f"error: {exc}")

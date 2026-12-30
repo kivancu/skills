@@ -1,5 +1,6 @@
 """Build a disposable repository with recurring fixes and run the bundled miner."""
 
+import argparse
 import os
 import subprocess
 import sys
@@ -10,6 +11,16 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "mine.py"
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--keyword", action="store_true", help="fix the same call by adding a keyword"
+    )
+    parser.add_argument(
+        "--format",
+        choices=("markdown", "json", "semgrep", "agents", "claude"),
+        default="markdown",
+    )
+    args = parser.parse_args()
     # In a hook or worktree, inherited Git settings can redirect writes elsewhere.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
@@ -37,17 +48,22 @@ def main():
             )
 
         git("init", "-q")
-        paths = [folder / f"{mode}.py" for mode in ("card", "bank", "wallet")]
+        paths = [folder / f"{mode}.py" for mode in ("card", "bank", "wallet", "mobile")]
         for path in paths:
             path.write_text(
                 "def send(client, request):\n    return client.charge(request)\n",
                 encoding="utf-8",
             )
         git("add", ".")
-        git("commit", "-qm", "Add three payment adapters")
-        for path in paths:
+        git("commit", "-qm", "Add four payment adapters")
+        change = (
+            "client.charge(request, idempotency_key=request.id)"
+            if args.keyword
+            else "client.charge_once(request)"
+        )
+        for path in paths[:3]:
             path.write_text(
-                "def send(client, request):\n    return client.charge_once(request)\n",
+                f"def send(client, request):\n    return {change}\n",
                 encoding="utf-8",
             )
             git("commit", "-qam", f"fix: avoid duplicate {path.stem} requests")
@@ -60,6 +76,8 @@ def main():
                 str(folder),
                 "--only",
                 "fix_commit_pattern",
+                "--format",
+                args.format,
             ],
             env=env,
             check=True,
