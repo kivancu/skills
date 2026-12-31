@@ -1,0 +1,194 @@
+[
+  {
+    "id": "H01",
+    "sector": "b2b",
+    "task": "create",
+    "locale": "tr",
+    "product": "Pim",
+    "prompt": "Satın almacılar Pim’de tedarikçiye göndermeden örnek bir teknik çizimdeki tek bir toleransı işaretleyip ekip içi inceleme başlatabiliyor. Üretim hataları azaldı diye verimiz yok. İki farklı pazarlama fikri, birini seçerek 12 saniyelik sessiz video akışı ve ilk ekranı yaz. Başarıyı ekip düzeyinde izle."
+  },
+  {
+    "id": "H02",
+    "sector": "b2b",
+    "task": "create",
+    "locale": "en",
+    "product": "ShiftCloth",
+    "prompt": "Laundry managers hate asking staff to learn another dashboard. ShiftCloth has a demo towel rack with one missing tag. A supervisor can mark it and preview a handover note without connecting their machines. A draft calls this ‘zero lost linen’. Pitch two directions, choose one, write the trade show sign and demo invitation, and say how to test the claim you keep."
+  },
+  {
+    "id": "H03",
+    "sector": "b2b",
+    "task": "audit",
+    "locale": "tr",
+    "product": "Mizan",
+    "prompt": "Muhasebe ekiplerine reklamda ‘Dosyalarınızı buraya yükleyin’ diyoruz. Mizan'ın herkese açık ekranında yalnızca kurgu bir gider satırına itiraz notu eklenebiliyor. Kendi dosyası için yönetici yetkisi ve şirket hesabı şart. Tüm tıklayanlara otomatik satış e-postası tasarlanmış. Üç temasın sorununu teşhis et, metinlerini ve geçişlerini düzelt. Doğru kullanımı ve zararı nasıl ölçersin?"
+  },
+  {
+    "id": "H04",
+    "sector": "b2b",
+    "task": "audit",
+    "locale": "en",
+    "product": "FieldSlate",
+    "prompt": "FieldSlate targets civil contractors. The ad promises a signed site record. The demo only assembles a draft from two example notes. Inviting a reviewer requires a work email. Reviewers can decline. Our reminder fires even after a decline. Audit, replace the ad, demo exit and reminder, set stop conditions and give a test of an appropriate next step."
+  },
+  {
+    "id": "H05",
+    "sector": "b2b",
+    "task": "learn",
+    "locale": "tr",
+    "product": "Etiketçi",
+    "prompt": "İhracat ekipleri örnek kolide iki dil etiketi arasında geçiş yapabiliyor. Amaç iki etiketi aynı kutuda inceleyen şirketler. Rastgele atanan 600’er şirketten A’da 120 demo açma, 54 çift etiket inceleme ve 3 destek talebi, B’de 168, 60 ve 15 var. Destek sebebi kaydedilmedi. Sonucu yorumla, iki açıklama, yeni bir reklam cümlesi ve ayırıcı bir deney öner."
+  },
+  {
+    "id": "H06",
+    "sector": "b2b",
+    "task": "learn",
+    "locale": "en",
+    "product": "FrostDesk",
+    "prompt": "A kitchen lead can place a sample temperature reading on a fridge log. The goal is the first logged reading. For last month's static post, 48 of 800 kitchens invited tried logging. This month the video drew 90 log attempts from 900 invited kitchens. The second number includes retries, unique kitchens unknown. Can we scale? Explain two drivers, draft a fresh opening and design the next test with a downside measure."
+  },
+  {
+    "id": "H07",
+    "sector": "retail",
+    "task": "create",
+    "locale": "tr",
+    "product": "İlmek",
+    "prompt": "İlmek okul çantasında iç anahtarlık ve çıkabilen isim etiketi var. Veliler çocuklarının adını dışarıda göstermek istemiyor. Kullanıcı yorumu ve dayanıklılık verisi yok. İki farklı yaratıcı fikir, seçimin, üç karelik karusel ile ürün kartını yaz. İlk satışa kadar nasıl test edersin?"
+  },
+  {
+    "id": "H08",
+    "sector": "retail",
+    "task": "create",
+    "locale": "en",
+    "product": "BrimPress",
+    "prompt": "A commuter often packs a wet umbrella beside paperwork. Our umbrella has a separate sleeve with a loop, but no leak test. Give two different ideas and choose one. Write a 10-second creator demo with visible actions, captions and a product-page line. Define success and a warning signal."
+  },
+  {
+    "id": "H09",
+    "sector": "retail",
+    "task": "audit",
+    "locale": "tr",
+    "product": "Telve",
+    "prompt": "Telve kahve değirmeninde tanıtım ‘her boy kavanoza uyar’ diyor. Yalnız 63 mm ağız doğrulandı. Ürün 1.200 TL, her sipariş için 75 TL zorunlu gönderim var. Sepette 160 TL fırça otomatik ekleniyor. Reklam, ölçü yardımı ve sepeti düzelt. Uymuyorsa çıkış ve hatalı alışveriş ölçümü de olsun."
+  },
+  {
+    "id": "H10",
+    "sector": "retail",
+    "task": "audit",
+    "locale": "en",
+    "product": "FoamArc",
+    "prompt": "A folding seat pad is sold in pairs only at $38 per pair plus $6 shipping per order. Banner says ‘$19 delivered’. Checkout defaults to two pairs and tells buyers the last set is going, based on an old photo. Audit and replace banner, quantity selector and checkout for one pair. What should happen if unavailable, and how could we test informed purchasing?"
+  },
+  {
+    "id": "H11",
+    "sector": "retail",
+    "task": "learn",
+    "locale": "tr",
+    "product": "Renkli",
+    "prompt": "Bir masa lambasında sıcak ve soğuk ışığı iki gerçek fotoğrafta karşılaştırabiliyoruz. Hedef teslimden 30 gün sonra iadesiz satış. Rastgele A ve B’ye 2.000’er ziyaretçi atandı. A için 90 satış, 30 günde 9 iade. B için 116 satış ama 7 gün geçti, 8 iade var. Hangi başlıkla devam edelim? İki olasılık, yeni başlık, sağlam bir test ve karar koşulu ver."
+  },
+  {
+    "id": "H12",
+    "sector": "retail",
+    "task": "learn",
+    "locale": "en",
+    "product": "TinLeaf",
+    "prompt": "The goal is first purchases of a five-spice sampler. Both ads used the same price and image. Platform-selected audiences received 5,000 impressions each. A had 400 clicks and 32 first orders. B had 230 clicks and 35. The tasting notes are on the page. Interpret, give two explanations, write new ad copy and specify what to vary and measure next."
+  },
+  {
+    "id": "H13",
+    "sector": "services",
+    "task": "create",
+    "locale": "tr",
+    "product": "İzlek",
+    "prompt": "İzlek’in müze gecesinde ziyaretçi iki objeden birini seçip rehberle 20 dakikalık bir rotaya katılıyor. İlk defa gelenler sanat bilgisi gerekip gerekmediğini soruyor. Ön bilgi gerekmiyor. Kontenjan şu an bilinmiyor. İki fikir öner, birini seç, bir afiş ve rezervasyon ekranı yaz. Katılıma kadar neyi ölçelim?"
+  },
+  {
+    "id": "H14",
+    "sector": "services",
+    "task": "create",
+    "locale": "en",
+    "product": "ChalkRoom",
+    "prompt": "A neighbourhood chalk lettering evening provides a slate, chalk and one guided name card. Friends often have different skill levels. A past guest wrote ‘I rubbed mine out twice’ with permission for the newsletter only. Pitch two campaign angles, choose one, draft a newsletter opening and public poster, and propose a fair attendance test."
+  },
+  {
+    "id": "H15",
+    "sector": "services",
+    "task": "audit",
+    "locale": "tr",
+    "product": "AdaSes",
+    "prompt": "AdaSes açık hava dinletisi 7 Haziran 2027 19.00 İzmir’de. Afiş ücretsiz diyor, oysa kişi başı zorunlu 60 TL alan bedeli var. Kayıt kapandı, yalnızca iptal olursa izinli listeye sıra ile davet gidiyor. Eski SMS herkese koltuk garantisi veriyor. Afişi, kayıt sayfasını ve SMS akışını düzelt, başarı ve olası yanlışı nasıl izleyeceğini yaz."
+  },
+  {
+    "id": "H16",
+    "sector": "services",
+    "task": "audit",
+    "locale": "en",
+    "product": "OliveTable",
+    "prompt": "A tasting class is taught only in Italian. Our English ad says ‘Learn in English’. Booking costs €42 including materials. The confirmation asks guests to pay another €8 for materials by mistake. We cannot guarantee allergen-free food. Audit and write a corrected English ad, booking screen and post-payment message. Include recovery for prior guests, and a metric for accurate expectations."
+  },
+  {
+    "id": "H17",
+    "sector": "services",
+    "task": "learn",
+    "locale": "tr",
+    "product": "IşıkSahne",
+    "prompt": "IşıkSahne ilk kez sahneye çıkanlar için prova odasını önceden gezdiriyor. Hedef gerçekten gelen prova grupları. E-posta A 400 gruptan 60 rezervasyon, 45 gelen; B 400 gruptan 84 rezervasyon, 42 gelen. B sadece hafta sonu gruplarına gitti. Ne öğrenebiliriz? İki olası neden, daha iyi davet ve yeni karşılaştırmayı yaz."
+  },
+  {
+    "id": "H18",
+    "sector": "services",
+    "task": "learn",
+    "locale": "en",
+    "product": "MendNight",
+    "prompt": "We show a visible mending class with or without a photo of a rough first patch. The goal is paid attendees per invited household. Randomized A got 52 bookings from 500 households, B got 66 from 500, but only 40 seats were shared and final attendance wasn't linked. Can we call a winner? Provide two explanations, a fresh invitation and a more reliable test."
+  },
+  {
+    "id": "H19",
+    "sector": "subscription",
+    "task": "create",
+    "locale": "tr",
+    "product": "Fener",
+    "prompt": "Fener’de tek bir yıldız haritası üyelik almadan açılıyor. Gözlemci ilk takımyıldızını haritada işaretleyebiliyor. Konumu kendisi şehir listesinden seçiyor. Reklam taslağında otomatik konum buluyor yazıyor. İki ayrı kampanya fikri bul, seçtiğin için uygulama mağazası metni ve ilk açılış yaz. İlk işarete kadar nasıl ölçeceğini ekle."
+  },
+  {
+    "id": "H20",
+    "sector": "subscription",
+    "task": "create",
+    "locale": "en",
+    "product": "FrameByFrame",
+    "prompt": "Our animation course lets a beginner drag three still drawings into order and preview a loop before subscribing. Progress isn't saved unless they register. No student outcome claims. Pitch two distinct angles and pick one. Supply a paid social script, CTA and matching landing opener plus a test of the first completed loop."
+  },
+  {
+    "id": "H21",
+    "sector": "subscription",
+    "task": "audit",
+    "locale": "tr",
+    "product": "BesteDefteri",
+    "prompt": "BesteDefteri ücretli üyeliğinde nota arşivi aylık 180 TL, aynı haklarla yıllık peşin 1.980 TL. İkisi de yenileniyor, Hesabım’dan yenileme durduruluyor. Reklam ‘13 ay’, ödeme ekranı ‘ayda 165 TL’ diyor. İptalde kişinin yazdığı notlar kalıyor, arşiv dönemin sonunda kapanıyor. Reklamı, ödemeyi ve iptal ekranını düzelt. Yanlış anlamayı nasıl test ederiz?"
+  },
+  {
+    "id": "H22",
+    "sector": "subscription",
+    "task": "audit",
+    "locale": "en",
+    "product": "RecipeFold",
+    "prompt": "Free subscribers can read a recipe and select servings. Saving a grocery list needs a paid upgrade. The trial ends 12 April 2027 16:00 UTC with no charge. The pop-up says ‘You’ll lose all recipes’ and the paid plan box is ticked. A marketing email goes to anyone who changes servings. Audit and replace the pop-up, upgrade and email path. Include suppression and a measure of mistaken upgrades."
+  },
+  {
+    "id": "H23",
+    "sector": "subscription",
+    "task": "learn",
+    "locale": "tr",
+    "product": "DengeTaşı",
+    "prompt": "Bulmaca aboneliğinde ücretsiz ilk taş dizisini bitirmek hedef. Eşit rastgele atanan 1.000’er hesapta A 120 başlatma ve 96 tamamlama, B 220 ve 88 getirdi. B’de öğretici adım yok, A’da var. Görev tipi de değişti. Sonuç ve belirsizlik, iki rakip açıklama, yeni ilk ekran metni ve sonraki tek değişkenli test ne olsun?"
+  },
+  {
+    "id": "H24",
+    "sector": "subscription",
+    "task": "learn",
+    "locale": "en",
+    "product": "InkTrail",
+    "prompt": "A journaling subscription offers a one-line prompt, with saving optional. We care about returning on day seven. Randomized A and B got 750 accounts each. A had 105 day-seven returners and 6 unsubscribes. B had 114 and 24. B used a daily reminder; A used a weekly one. Decide what to keep, give two possible reasons, draft one new subject line and tell us how to test it."
+  }
+]

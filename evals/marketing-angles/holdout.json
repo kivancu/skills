@@ -1,0 +1,194 @@
+[
+  {
+    "id": "H01",
+    "sector": "b2b",
+    "task": "create",
+    "locale": "tr",
+    "product": "RayOnay",
+    "prompt": "Restoran zincirlerinin bölge müdürleri bir raf fotoğrafında yanlış etiketi işaretleyip sorumlunun göreceği görev kartını önizleyebiliyor. Örnek fotoğraf açık, görev gönderilmiyor. Ürünü ekip toplantısında tanıtacağız. Birbirinden farklı iki fikir, neden birini seçtiğin, kısa bir davet postu, demo ekranının ilk cümlesi ve nereye kadar geldiklerini gösterecek bir ölçüm ver."
+  },
+  {
+    "id": "H02",
+    "sector": "b2b",
+    "task": "create",
+    "locale": "en",
+    "product": "LetterMill",
+    "prompt": "A print-shop estimator loses track of which file went to the press. LetterMill shows two fictional covers, a job number and which proof the client approved. No customer file is needed. We have no error-rate study. Give two distinct campaign ideas, choose one and write a silent 12-second trade video plus its matching landing hero. How should we measure qualified use?"
+  },
+  {
+    "id": "H03",
+    "sector": "b2b",
+    "task": "audit",
+    "locale": "tr",
+    "product": "Kule",
+    "prompt": "Bir saha ekibi için Kule asansör bakım planı demoda yalnızca örnek bir haftayı gösteriyor. Reklam ‘bugün teknisyen yönlendirin’, sayfa ‘görev gönder’ diyor. Görev göndermek şirket yöneticisinin bağlantı kurmasını gerektiriyor. Denemeyi açana doğrudan telefon araması önerilmiş. Denetle, üç teması düzelt, devam etmek istemeyenleri ve başarının nasıl ölçüleceğini hesaba kat."
+  },
+  {
+    "id": "H04",
+    "sector": "b2b",
+    "task": "audit",
+    "locale": "en",
+    "product": "NoteGrove",
+    "prompt": "Audit a lab equipment calendar for university departments. A banner says 'Your booking is guaranteed.' A visitor can only submit a room request for manager approval. The form shows 'Reserved' after submission and a reminder asks people to submit again, even after approval. Write replacements for all three, cover pending and declined requests, and measure whether the fix works."
+  },
+  {
+    "id": "H05",
+    "sector": "b2b",
+    "task": "learn",
+    "locale": "tr",
+    "product": "Cetvel",
+    "prompt": "Depo yazılımında raf kodunu okunabilir bir etikete dönüştürmek hedef. A sürümü rastgele 800 mağazaya atandı, 160 etiket oluşturuldu, 100 ayrı mağaza bastı. B 800 mağazada 230 etiket ve 108 baskı kaydına sahip ama tekil mağaza sayısı kayıp. B'de düğme metni ve yeri değişti. Nasıl karar verelim? İki açıklama, yeni buton metni ve ayırt edici test öner."
+  },
+  {
+    "id": "H06",
+    "sector": "b2b",
+    "task": "learn",
+    "locale": "en",
+    "product": "SketchCost",
+    "prompt": "Studio teams can adjust quantities in a sample construction quote. Activation is saving that quote. A randomized headline test assigned 900 teams per arm. A saw 360 edits, 117 teams saved, 5 cancelled. B saw 480 edits, 135 saved, 22 cancelled. Edits can repeat. Interpret the trade-off, give two possible drivers, rewrite the headline and specify a follow-up test with a decision rule."
+  },
+  {
+    "id": "H07",
+    "sector": "retail",
+    "task": "create",
+    "locale": "tr",
+    "product": "Aralık",
+    "prompt": "Küçük balkon sahiplerine yarıya katlanabilen masa satıyoruz. Açık derinlik 60 cm, katlanınca 30 cm. Genişlik iki durumda da 80 cm. ‘Her balkona uyar’ taslak iddiası kanıtsız. İki farklı yaratıcı fikirden birini seç. Üç karelik Instagram hikâyesi ve ürün sayfası ilk ekranı yaz, doğru satın almayı nasıl ölçeceğini söyle."
+  },
+  {
+    "id": "H08",
+    "sector": "retail",
+    "task": "create",
+    "locale": "en",
+    "product": "Clink",
+    "prompt": "A stoneware mug has a broad handle and a matching saucer with a small recess for a spoon. No dishwasher or durability claim. Office workers often carry coffee from the kitchen to a shared desk. Pitch two distinct creative routes, select one, then write a short vertical video with caption and a shop description. What would justify keeping it?"
+  },
+  {
+    "id": "H09",
+    "sector": "retail",
+    "task": "audit",
+    "locale": "tr",
+    "product": "Kuşak",
+    "prompt": "Kuşak kemer satışında reklam ‘tek beden’, ürün sayfasında 75–95 cm ve 95–115 cm seçenekleri var. Ölçü rehberi tokadan orta deliğe kadar ölçüyor. Sepet otomatik küçük bedeni seçiyor. Ölçüsü arada kalan müşteriyi de düşünerek reklam, ölçü rehberi ve sipariş adımını düzelt. Doğru uyumu ve olası zararı izle."
+  },
+  {
+    "id": "H10",
+    "sector": "retail",
+    "task": "audit",
+    "locale": "en",
+    "product": "NimbleNest",
+    "prompt": "An organizer set costs €34 for four trays. One €5 delivery fee is mandatory per order. An optional label sheet is €2. Audit an ad that says ‘€8.50 all in’, a preselected label sheet and a receipt that says ‘Shipped’ when only payment is confirmed. Rewrite all three, give a failed-payment branch and propose a test of clear pricing."
+  },
+  {
+    "id": "H11",
+    "sector": "retail",
+    "task": "learn",
+    "locale": "tr",
+    "product": "Yama",
+    "prompt": "Mont tamir kiti iki renk yamayla geliyor. Bir rengin uygulamasını gösteren video A, iki rengi yan yana gösteren fotoğraf B. Algoritma farklı kitlelere gösterdi. A’da 10.000 gösterim 500 tıklama 50 set, B’de 8.000 gösterim 320 tıklama 48 set satıldı. Hedef satılan set. Kararı, iki açıklamayı, yeni reklamı ve bir sonraki testi yaz."
+  },
+  {
+    "id": "H12",
+    "sector": "retail",
+    "task": "learn",
+    "locale": "en",
+    "product": "GrainDock",
+    "prompt": "Our cutting board comes with a full-size paper outline. We want to reduce returns for size. Two randomly assigned groups of 2,000 visitors produced 140 orders and 14 size returns for A, versus 124 orders and 6 size returns for B. Returns are final and all buyers ordered once. B highlighted the outline. Make a decision, give two explanations, rewrite one product line and test it with a guardrail."
+  },
+  {
+    "id": "H13",
+    "sector": "services",
+    "task": "create",
+    "locale": "tr",
+    "product": "Pusula",
+    "prompt": "Pusula kıyı yürüyüşü için buluşma yerini bulamayanlar oluyor. Gerçek rota fotoğrafında mavi saat kulesi ve önündeki bank görünüyor, buluşma bankta. Yürüyüş 5 Eylül 2027 saat 09.30 İstanbul saatiyle. İki kampanya fikri bul, birini seçip kısa duyuru ve kayıt sonrası mesaj yaz. Katılım ve yanlış yere gitmeyi nasıl ölçersin?"
+  },
+  {
+    "id": "H14",
+    "sector": "services",
+    "task": "create",
+    "locale": "en",
+    "product": "NightPress",
+    "prompt": "A poetry print night lets one visitor choose type and another pull the print. Solo visitors can pair with the host. Plenty of people ask whether they can come alone. No guest testimonials. Suggest two campaign concepts, choose one, write a public poster and a welcome email for confirmed guests. Propose a way to check whether it worked."
+  },
+  {
+    "id": "H15",
+    "sector": "services",
+    "task": "audit",
+    "locale": "tr",
+    "product": "Dönemeç",
+    "prompt": "Bir atölye için 10 Temmuz 2027 saat 15.00 Ankara seansı iptal, 18.00 seansının durumu bilinmiyor. Afiş ‘15.00 son yerler’ diyor, sayfa iptal edilen oturuma ödeme alıyor, kayıtlılara halen hatırlatma gidiyor. Yeni tarih veya iade sözü veremiyoruz. Üç teması düzelt. Daha önce ödeyenler için yolu ve ölçümü belirt."
+  },
+  {
+    "id": "H16",
+    "sector": "services",
+    "task": "audit",
+    "locale": "en",
+    "product": "ClearBay",
+    "prompt": "Harbour tour is 40 minutes on shore plus an optional boat ride that only runs in good weather. Confirmed bookings are for the shore tour alone at $28. Ad promises a boat trip, checkout adds a boat fee by default and the arrival message directs everyone to the boat. Audit and replace all three. Include bad weather and an outcome test."
+  },
+  {
+    "id": "H17",
+    "sector": "services",
+    "task": "learn",
+    "locale": "tr",
+    "product": "Çapa",
+    "prompt": "Çapa serigrafi tanıtım günü için A daveti 300 kişiden 75 kayıt, 45 gelen ve 3 iletişim izni iptali, B 300 kişiden 90 kayıt, 54 gelen ve 12 izin iptali üretti. B’yi sadece geçen yıl katılanlar aldı. Hedef fiziksel katılım. Sonuç, iki farklı açıklama, yeni davet ve gelecek karşılaştırma ne olsun?"
+  },
+  {
+    "id": "H18",
+    "sector": "services",
+    "task": "learn",
+    "locale": "en",
+    "product": "GreenKiln",
+    "prompt": "A trial studio visit includes making one tile. For randomly assigned households, A got 80 paid visits from 800 invites, B got 96 from 800. B's attendance counter includes guests, while A counts households. Can we expand? Explain two interpretations, write a new invitation line and propose a fair attendance experiment with harm monitoring."
+  },
+  {
+    "id": "H19",
+    "sector": "subscription",
+    "task": "create",
+    "locale": "tr",
+    "product": "İlhamKutusu",
+    "prompt": "Hobi üyeliğinde herkes bir marangozluk çizimini açıp parça listesini inceleyebiliyor. PDF kaydı üyelik istiyor. Amacımız ilk parça listesi incelemesi. Reklamda deneyim şartı olduğu sanılıyor. İki farklı fikir geliştir, birini seç. Altı saniyelik sessiz reklamı ve açılış ekranını yaz. Başarı ve yanlış anlama ölçüsünü tanımla."
+  },
+  {
+    "id": "H20",
+    "sector": "subscription",
+    "task": "create",
+    "locale": "en",
+    "product": "WindowWord",
+    "prompt": "A vocabulary service lets anyone play one street-scene clip and tap a shop sign to see a translation. A subscription unlocks more clips. There is no speaking score. Pitch two concepts for people planning a trip, choose one, write a short post and first in-app screen, and propose a test for the first sign tap."
+  },
+  {
+    "id": "H21",
+    "sector": "subscription",
+    "task": "audit",
+    "locale": "tr",
+    "product": "RitimKart",
+    "prompt": "Dans dersi aboneliğinde ilk örnek ders açık. Uygulama açılırken ‘denemeyi başlat’ yazıyor ama düğme 1.500 TL yıllık yenilenen üyeliği hemen satın alıyor. Başarılı ödemeden sonra da herkese satın alma bildirimi gidiyor. Gerçek ücretsiz deneme yok. Örnek ders, ödeme ve bildirim akışını düzelt. Ret ve başarıyı ayır, yanlış alımı ölç."
+  },
+  {
+    "id": "H22",
+    "sector": "subscription",
+    "task": "audit",
+    "locale": "en",
+    "product": "MapShelf",
+    "prompt": "Our city map subscription costs $8 per month or $84 upfront for the same 12 months including all taxes and fees. Both auto-renew, cancellation in Settings. Offline annotations remain readable after expiry. Fix an ad saying ‘two months free’, a checkout saying ‘$7 today’ for annual and a cancellation page saying ‘everything will be erased’. Give a way to test comprehension."
+  },
+  {
+    "id": "H23",
+    "sector": "subscription",
+    "task": "learn",
+    "locale": "tr",
+    "product": "SözParkı",
+    "prompt": "SözParkı'nda ilk bilmeceyi tamamlamak hedef. Her iki gruba rastgele 500’er kullanıcı atandı. A’da 140 başlatma, 100 bitirme ve 10 bildirim kapatma, B’de 210 başlatma, 98 bitirme ve 30 bildirim kapatma var. B hem yeni slogan hem yeni bildirim saati kullandı. Yorumla, iki açıklama bul, yeni bir metin ve bunları ayıran bir test öner."
+  },
+  {
+    "id": "H24",
+    "sector": "subscription",
+    "task": "learn",
+    "locale": "en",
+    "product": "ThreadLight",
+    "prompt": "A craft subscription offers a free pattern preview. A generated 75 returns on day 14 among 750 eligible accounts. B generated 90 return visits among 750 but that log covers days 1–14 rather than day 14 and includes repeats. B uses a progress prompt. Can we adopt it? Give two plausible reasons, a rewritten prompt and a fair next test with a stop rule."
+  }
+]

@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ("what-breaks", "pattern-miner", "team-memory")
+SKILLS = ("what-breaks", "pattern-miner", "team-memory", "marketing-angles")
 
 
 class Sandbox(unittest.TestCase):

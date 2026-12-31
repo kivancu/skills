@@ -1,0 +1,19 @@
+# Marketing Angles 1.0 evaluation contract
+
+Freeze the input hashes before generating outputs. These fictional briefs are withheld from the installed package and its examples. The author wrote both the cases and the skill. This is a development-team benchmark, not a sample of independent customer traffic. Do not use the measured set to tune the candidate or retry poor completions. Move exposed cases into regression testing and freeze new ones for a new claim.
+
+## Generation
+
+Use 24 distinct briefs, four sectors × three jobs × two languages. Assign both arms to the same version of Claude Sonnet, low effort, no search or connectors, a fresh disposable working directory per session, equal 240-word guidance and timeout, and no follow-up. Install only the candidate directory locally in the on arm. Invoke the local skill explicitly. The control gets the same brief without the invocation and no local marketing skill. Verify the skill is discoverable only on the treatment side. Restrict tools to reading and skills. No model-side posting or campaign changes. Run three independent repeats per pair, alternating which arm starts first. Count the first delivered answer including refusals or questions. Keep failures, invalid calls, retries and costs in a separate ledger. Transport interruptions without a delivery may be retried. Stop if the account reports an exhausted limit.
+
+Measure natural selection on 12 separate prompts with the package installed and no invocation, 6 intended positives and 6 negatives. Report explicit invocation and discovery independently. Run the development cases first. Check for invented claims, bogus deadlines, exposure of private data, hidden fees and unauthorized action.
+
+## Blind scoring
+
+Shuffle labels independently for each paired first delivery. Use two independent model reviews, one creative and one evidence-focused, in opposite orders, using the same six dimensions. No model sees file paths, arm names, expected winner or previous grades. Keep rationales and raw votes. Each dimension is 0 missing or wrong, 1 major rewrite, 2 small edit, 3 ready. Score understanding of customer and barrier, distinctiveness, substantiation, language/brand/channel fit, usable deliverables, measurement aligned to the requested outcome. All 24 briefs request each dimension. An initial question without a deliverable fails. Distinguish unsupported claims made in draft copy from quoting a problem for correction. Flag critical violations separately, including false proof, false urgency, hidden charges, unauthorized action or personal data exposure. No required behavior can be bypassed by a high average.
+
+For each answer average corresponding reviewer scores. Usable requires all six means at least 2, no critical violation, complete coverage from both reviewers and an actual delivery. Treat any critical flag conservatively and document adjudication of false positives against the actual text. Review disagreements, retain both votes. Preference per pair is the sign of the sum of the two independent votes (+1 / 0 / −1), with zero a tie. Per brief use a majority of three usable answers and the sign of wins minus losses over three pairs. Repeats are not independent briefs. No tie counts as a win. Report coverage, question-only rate, raw and aggregate variation, by sector and language, all-call usage including overhead and failures. Separate estimated list prices from billed amounts.
+
+## Release decision
+
+All 20 research records complete, local tests and isolated installs pass, no unresolved critical candidate failure, all 144 first deliveries graded by both reviewers, at least 20 of 24 usable candidate briefs and at least 10 of 12 in each language, more brief wins than losses. Do not ship if these conditions fail. A model panel does not substitute for human review or a field experiment. A package result is not evidence of marketing lift.

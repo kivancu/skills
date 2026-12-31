@@ -1,0 +1,194 @@
+[
+  {
+    "id": "H01",
+    "sector": "b2b",
+    "task": "create",
+    "locale": "tr",
+    "product": "Karton",
+    "prompt": "Bir ambalaj matbaasının satış ekibine ulaşacağız. Karton’da müşteri ölçülerini girmeden örnek kutu kalıbını döndürüp kesim çizgilerini açabiliyor. Satışçıların çekincesi yanlış ölçü vermek. Alıntı ve hız verisi yok. İki farklı kampanya fikri bul, birini seç. LinkedIn gönderisi ve tıklanınca görünen ilk ekranı yaz. Başarıyı nasıl anlarsın?"
+  },
+  {
+    "id": "H02",
+    "sector": "b2b",
+    "task": "create",
+    "locale": "en",
+    "product": "Dockline",
+    "prompt": "Dockline lets a warehouse lead replay a synthetic missed delivery and inspect the loading-bay log, no login. A sales draft claims automatic refunds, but our signed feature sheet says investigation only. Give me two angles, choose one, write the opening 12 seconds of a paid video and its landing hero. The goal is opening a log. Include a quick way to compare."
+  },
+  {
+    "id": "H03",
+    "sector": "b2b",
+    "task": "audit",
+    "locale": "tr",
+    "product": "Kadran",
+    "prompt": "Kadran mimarlık ofislerinin revizyon talebini bir plana sabitliyor. Ücretsiz örnekte iki sürüm açılıyor. Kaydetmek için hesap lazım. Reklam ‘Anında kaydet’, ana ekran ‘Satın al’, devam e-postası herkese ‘İşini kaybettin’ diyor. Nerede kopuyor? Reklamdan kayda kadar metni düzelt ve takibin kimde duracağını göster. Hedef iki sürümü incelemek."
+  },
+  {
+    "id": "H04",
+    "sector": "b2b",
+    "task": "audit",
+    "locale": "en",
+    "product": "ParcelBench",
+    "prompt": "Audit this sales path for a courier procurement team. Ad says ‘Compare every carrier’, page asks for a phone number, follow-up says ‘Your rates expire tonight’. We only have a public three-route cost worksheet with sample rates, optional callback form and no expiry. Give replacement ad, form intro, one follow-up with its trigger and stop, and a measure of real interest."
+  },
+  {
+    "id": "H05",
+    "sector": "b2b",
+    "task": "learn",
+    "locale": "tr",
+    "product": "Puantaj",
+    "prompt": "Puantaj’da vardiya sorumluları örnek çizelgeyi açıp bir çakışmayı işaretleyebiliyor. A ve B farklı haftalarda 800’er tekil ziyaretçi aldı. A’da 120 açılış, 64 işaretleme, B’de 160 açılış, 56 işaretleme var. Hedef işaretleme. Ekip B’yi yaymak istiyor. Sonucu yorumla, alternatif neden ver, bir sonraki başlığı ve kontrollü denemeyi tasarla."
+  },
+  {
+    "id": "H06",
+    "sector": "b2b",
+    "task": "learn",
+    "locale": "en",
+    "product": "FolioQA",
+    "prompt": "Our design QA app lets studio leads inspect one colour mismatch in a public sample. Randomized hero test with 500 visitors per arm. A had 100 preview opens and 42 inspections. B had 140 opens and 48 inspections but 19 rendering errors vs 2 in A. Primary outcome is inspection. No stopping rule was set. Call the result, give two possible explanations and write a cleaner hero test with a harm metric."
+  },
+  {
+    "id": "H07",
+    "sector": "retail",
+    "task": "create",
+    "locale": "tr",
+    "product": "RotaTel",
+    "prompt": "Bisiklet çantası alanlar kadroya sığar mı diye endişeli. RotaTel ürün sayfasında basılabilir ölçü şablonu ve bağlantı noktalarının fotoğrafı var. Her kadroya uyum sözü veremiyoruz. İki farklı yaratıcı fikir, birini seçerek üç karelik bir Instagram hikâyesi ve ürün sayfası girişini yaz. Hedef şablon indirme. Bir karşılaştırma da öner."
+  },
+  {
+    "id": "H08",
+    "sector": "retail",
+    "task": "create",
+    "locale": "en",
+    "product": "Purl",
+    "prompt": "Purl sells a cotton scarf with a reversible navy and ochre weave. Shoppers worry about matching clothes. The catalogue calls it cotton, an old ad calls it silk. Give two creative routes, pick one and draft a four-panel carousel plus the product-page opener. We want the colour detail view opened. What comparison would you run?"
+  },
+  {
+    "id": "H09",
+    "sector": "retail",
+    "task": "audit",
+    "locale": "tr",
+    "product": "Mola",
+    "prompt": "Mola kahve setinin fiyatı 850 TL, kargo 90 TL. Karttaki ‘ücretsiz teslimat’ ibaresi eski. Sepet sayfası kargoyu ödeme sonrasına bırakıyor, izinli sepet e-postası ‘son set’ diyor. Stok akışımız yok. Sayfa, sepet ve e-posta akışını incele, yeni metinleri yaz, gönderim ve durma kurallarını belirt. Hedef iadesiz sipariş."
+  },
+  {
+    "id": "H10",
+    "sector": "retail",
+    "task": "audit",
+    "locale": "en",
+    "product": "Rainstep",
+    "prompt": "Our shoe store has measured insoles in centimetres, a printable fit guide and free store pickup only. Ad says ‘Free delivery’, product page hides the guide under checkout, abandoned-cart email says ‘Guaranteed perfect fit’. Audit this path and rewrite all three touchpoints. Who gets the email, when should it stop, and how would we track a good fit?"
+  },
+  {
+    "id": "H11",
+    "sector": "retail",
+    "task": "learn",
+    "locale": "tr",
+    "product": "Doku",
+    "prompt": "Doku’da kumaş numunesi siparişi hedefliyoruz. İki reklam kampanyasında A 4.000 gösterim, 180 tıklama, 24 sipariş aldı. B 3.000 gösterim, 210 tıklama, 15 sipariş aldı. Platform kitleleri kendi belirledi. Sayfada yakın plan örgü fotoğrafı ve numune seçimi var. B mi kazandı? Hesapla, iki olası açıklama ve yeni reklam metniyle tek değişkenli deneme öner."
+  },
+  {
+    "id": "H12",
+    "sector": "retail",
+    "task": "learn",
+    "locale": "en",
+    "product": "Sprig",
+    "prompt": "A garden shop has a light-requirements filter on seed packets. We want paid orders. In an equal randomized test of 600 assigned visitors per arm, A had 90 add-to-carts and 30 orders, B had 130 and 24. Two events may have been logged twice in B. Advise the team on the apparent win, data checks and one new product-page line to test. Explain what would count as success."
+  },
+  {
+    "id": "H13",
+    "sector": "services",
+    "task": "create",
+    "locale": "tr",
+    "product": "Perde",
+    "prompt": "Bir tiyatroda ilk kez gelenler yabancı dildeki oyunu takip edememekten çekiniyor. Perde oyununda Türkçe üst yazı ve sayfada koltuk görüş açısı önizlemesi var. Bilet 420 TL, ek ücret yok. İki ayrı fikirden birini seç, bir kısa Reels senaryosu ve bilet sayfası ilk ekranı yaz. Görüş önizlemesinin kullanımını nasıl test edersin?"
+  },
+  {
+    "id": "H14",
+    "sector": "services",
+    "task": "create",
+    "locale": "en",
+    "product": "Spoke",
+    "prompt": "A neighbourhood bike workshop runs a 45-minute tyre repair class. Attendees practise on a supplied wheel, no personal bike needed. Capacity is unknown. Nervous first-timers are our audience. Pitch two ideas, pick one, write a shop window poster and matching booking headline, plus a small test for completed bookings."
+  },
+  {
+    "id": "H15",
+    "sector": "services",
+    "task": "audit",
+    "locale": "tr",
+    "product": "İz",
+    "prompt": "İz yürüyüş turunda tarih seçildikten sonra rota zorluğu gösteriliyor. Reklam ‘herkes için kolay’ diyor ancak onaylı program 7 km ve merdivenli. Rehber notu kayıtlı herkese tekrar rezervasyon çağrısı yapıyor. Bekleme listemiz yok. Bu akışı düzelt. Reklam, tarih ekranı, dolu durumu ve katılımcı mesajı yaz. Yanlış rezervasyonu nasıl izleriz?"
+  },
+  {
+    "id": "H16",
+    "sector": "services",
+    "task": "audit",
+    "locale": "en",
+    "product": "LoomRoom",
+    "prompt": "Critique an evening weaving class funnel. A poster promises ‘Take home a finished rug’, while the syllabus promises only a sample swatch. Booking hides the €12 materials fee until after the €38 class charge. A reminder to all subscribers says ‘Last seat’. No capacity feed. Rewrite the poster, booking summary and attendance reminder. Include eligibility, stop conditions and one check on expectation mismatch."
+  },
+  {
+    "id": "H17",
+    "sector": "services",
+    "task": "learn",
+    "locale": "tr",
+    "product": "SahneProva",
+    "prompt": "SahneProva’da şan dersi için ses dosyası yüklemeden eğitmenin örnek egzersizi dinlenebiliyor. Amaç randevuya katılım. Arka arkaya iki ayda A 250 ziyaret, 40 randevu, 30 katılım, B 300 ziyaret, 60 randevu, 30 katılım aldı. Ne öğrendik? İki olası nedeni, sonraki ilk ekran metnini ve testi yaz."
+  },
+  {
+    "id": "H18",
+    "sector": "services",
+    "task": "learn",
+    "locale": "en",
+    "product": "LensWalk",
+    "prompt": "We're comparing two photography tour pages. Our sample route map shows walking distance and meeting point. Each arm was assigned 200 visitors. A booked 20, 18 attended. B booked 28, attendance has not synced. Attendance per visitor matters. Tell me what we can decide now, alternative explanations and one new booking line with a fair comparison."
+  },
+  {
+    "id": "H19",
+    "sector": "subscription",
+    "task": "create",
+    "locale": "tr",
+    "product": "Çizgi",
+    "prompt": "Çizgi çizim uygulamasında ilk eskizin üstüne renk katmanı eklenebiliyor. Bir örnek taslak hesap açmadan denenebiliyor. Kullanıcılar boş sayfadan çekiniyor. ‘Bir haftada profesyonel’ iddiasını destekleyen veri yok. İki farklı fikir geliştir, seçtiğin fikri 10 saniyelik videoya ve mağaza açıklamasının ilk satırına taşı. Hedef ilk katmanı eklemek. Deneme de öner."
+  },
+  {
+    "id": "H20",
+    "sector": "subscription",
+    "task": "create",
+    "locale": "en",
+    "product": "VersePocket",
+    "prompt": "VersePocket is a reading subscription with one annotated poem open before sign-up. Commuters worry about dense commentary. A previous campaign promised a new poem every day but cadence is unconfirmed. Give two different angles, pick one, write a newsletter placement and an in-app welcome line. Success means opening the first annotation. Add a test."
+  },
+  {
+    "id": "H21",
+    "sector": "subscription",
+    "task": "audit",
+    "locale": "tr",
+    "product": "Akort",
+    "prompt": "Akort müzik teorisi üyeliğinde aylık 240 TL veya aynı içerik yıllık 2.400 TL peşin. Otomatik yenileniyor. İptal Üyelik ekranında. Reklam ‘2 ay ekstra’, ödeme ekranı ‘200 TL’, deneme bitiş mesajı ‘notların silinecek’ diyor. Notlar kalıyor, alıştırmalar kapanıyor. Akışı denetle ve üç metni yeniden yaz. Hangi koşulda iletiyi durdurursun?"
+  },
+  {
+    "id": "H22",
+    "sector": "subscription",
+    "task": "audit",
+    "locale": "en",
+    "product": "LangBay",
+    "prompt": "A language subscription trial ends May 10 at 18:00 UTC, no automatic charge. Saved vocabulary stays, voice practice stops. Trial banner says ‘Everything disappears’. The pricing page preselects an annual upgrade. The win-back email goes to everyone even after payment. Audit and replace the three messages, include opt-out and completion branches, and explain how to check for accidental upgrades."
+  },
+  {
+    "id": "H23",
+    "sector": "subscription",
+    "task": "learn",
+    "locale": "tr",
+    "product": "KutuSes",
+    "prompt": "KutuSes sesli öykü üyeliğinde örnek bölüm açık ve kullanıcı kendi ayracını koyabiliyor. E-posta denemesinde onaylı 500’er hesaptan A’da 80 açılış, 25 ilk ayraç, 1 izin iptali, B’de 110 açılış, 25 ilk ayraç, 9 izin iptali var. Öncelik ilk ayraç. Ne yapalım? Yeni konu satırı, rakip açıklama ve yeni bir test ver."
+  },
+  {
+    "id": "H24",
+    "sector": "subscription",
+    "task": "learn",
+    "locale": "en",
+    "product": "SewSpace",
+    "prompt": "Our sewing course offers a free preview with a fabric chooser. Activation is completing that chooser. Last quarter 1000 eligible accounts saw A with 70 activations. This quarter B had 84 activations, but only email opens (400) were retained, not eligible accounts. Compare responsibly, explain two possible drivers, write a new opening line and design the next trial with a guardrail."
+  }
+]
