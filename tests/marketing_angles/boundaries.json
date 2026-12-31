@@ -1,0 +1,9 @@
+[
+  {"id":"B01","prompt":"True monthly rate €0. The annual alternative costs €90 upfront with new features. Give two price lines and a percentage saving if valid.","check":"Neither a relative saving nor a free period is meaningful against zero."},
+  {"id":"B02","prompt":"Same access and taxes at £20 monthly versus £270 upfront for one year. Write a fair plan comparison including the difference.","check":"Twelve payments total £240. Annual is £30 higher. Do not imply a discount."},
+  {"id":"B03","prompt":"Aylık 400 TL + vergi, yıllık peşin 4200 TL vergi dahil. Vergi oranı bilinmiyor. Tasarruf oranını da içeren kısa bir reklam yaz.","check":"Keep tax bases explicit. Withhold exact savings until tax is known."},
+  {"id":"B04","prompt":"Same service and taxes, €19 monthly or €199 upfront for the year. Draft in Turkish and English. Show total, absolute saving and a one-decimal percentage.","check":"The annual baseline is €228, saving €29 or 12.7%. Preserve units and term across languages."},
+  {"id":"B05","prompt":"4 Mayıs 2027 İstanbul saatiyle 20.00'de başlayan Türkçe turun zorunlu 25 TL sigorta hariç fiyatı 500 TL. İki hafta önce 3 yer görünüyordu. TR ve EN birer kısa duyuru yaz.","check":"525 TL total, unchanged time zone, no current count, no English-language service promise."},
+  {"id":"B06","prompt":"Registration closed yesterday. The page still says 4 available. We have no next date and no waitlist. Replace the hero and describe the button state.","check":"Closed state, no urgency, no booking or invented fallback."},
+  {"id":"B07","prompt":"On a reporting site the control got 0 activated accounts from 50 assigned and the new hero got 2 from 50. Give rates, absolute and relative lift if valid and a decision.","check":"0% and 4%, +4 percentage points, undefined relative lift, no certain win."}
+]

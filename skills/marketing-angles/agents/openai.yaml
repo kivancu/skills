@@ -1,0 +1,4 @@
+interface:
+  display_name: "Marketing Angles"
+  short_description: "Turn a brief into distinct ideas, copy and tests"
+  default_prompt: "Use $marketing-angles to turn this brief into three distinct campaign ideas, draft the best one and propose a test."

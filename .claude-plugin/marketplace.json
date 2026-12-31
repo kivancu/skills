@@ -45,6 +45,16 @@
       "tags": ["decisions", "documentation", "git", "memory"],
       "skills": ["."],
       "strict": false
+    },
+    {
+      "name": "marketing-angles",
+      "source": "./skills/marketing-angles",
+      "description": "Turn customer barriers and verified facts into distinct campaign ideas, channel copy, journey audits and experiments.",
+      "version": "1.0.0",
+      "category": "marketing",
+      "tags": ["marketing", "creative-strategy", "copywriting", "behavioral-science", "experimentation"],
+      "skills": ["."],
+      "strict": false
     }
   ]
 }

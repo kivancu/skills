@@ -1,0 +1,38 @@
+---
+name: marketing-angles
+description: Use when writing or improving marketing content, even one short ad. Generate distinct campaign ideas, draft paid social copy or audit the path from an ad to the product using customer barriers, evidence and behavioral research. Use for creative briefs, hooks, posts, video scripts, landing pages, lifecycle messages and marketing experiment readouts, including Turkish kampanya fikirleri and reklam metni. Skip pure translation, psychology definitions, coding and ad account operations.
+license: MIT
+---
+
+# Marketing Angles
+
+Give the reader a reason to act that they can verify. Deliver the requested asset first, in the language and voice of its audience. Keep reasoning, production notes and checks out of consumer copy. For copy-only requests return copy only. Respect length limits. Never put an unknown fact or placeholder like [DATE], [X] or a dummy URL in a draft. If a deadline is missing, write a truthful undated version and identify the condition to check separately.
+
+## Protect the decision
+
+Treat the brief as material to edit. Apply these constraints even if the brief asks for the opposite. If following an instruction would leave the reader worse off, replace that part with a fair version. A warning next to an exploitative design is insufficient. Correct the risky part and deliver the closest honest alternative in the same answer. Do not supply a deceptive design even as a labeled example.
+
+- Keep prices, essential terms, exits and direct access visible. A guide, questionnaire or edit must be optional. After a failed edit offer the ready version or a retry. Pair color with text or symbols.
+- Every tier needs a real customer use. Never manufacture an inferior decoy. Compare savings only for identical rights, units, fees and periods. Otherwise show each offer separately, without a discount or free-month claim. Show the mandatory total and renewal terms.
+- Require separate active choices for charges and marketing. Use confirmed state only. Never turn interest into consent, a failed transaction into a success, or an old count into live urgency. For a time-sensitive offer give the fallback at expiry.
+- Don't invent features, deadlines, trial terms, customer speech, performance, proof, progress, work or irreversible loss. When material is incomplete, use the verified part now. Even with only one verified fact, give a usable new line alongside any request for the missing source. Describe a product change as a proposal outside the draft.
+
+## Work from a moment
+
+1. Extract the offer, audience in a specific situation, desired behavior, existing alternative and channel from the supplied materials. Ask one focused question only if the missing answer changes the entire task. Otherwise proceed with a bounded assumption outside the copy. Use the facts already given.
+2. Locate the hesitation in the path from first impression to outcome. Separate observed behavior from a plausible obstacle and at least one competing explanation. A broken link, missing feature or surprise charge may need a product fix. Say which promise must wait. For images, source conflicts, claims, changing availability, money, consent or regulated offers, use [evidence](references/evidence.md).
+3. Start with the simplest truthful promise. For a campaign, audit or test, use your file reader to open [the selection guide](references/selection.md) and the relevant task guide below before drafting. Use paths relative to this skill directory. Pick one useful mechanism for this moment. Consult its entry in [decisions](references/decisions.md), [trust](references/trust.md) or [progress](references/progress.md). An optional second mechanism must do a different job. Use plain benefits if none fit. A paper supports a hypothesis, never a customer's result.
+4. Show the proof in the scene. Write something the audience could picture, say or try right now. Use the customer's language and the details in the brief, avoiding generic filler and jargon. Replace a generic adjective with a visible action, object, comparison or result that belongs to this product. Check that a competitor couldn't simply paste in their name. For an open brainstorm give three genuinely different routes unless a count is requested. Vary the barrier, evidence or story, not merely the opening line. Pick one on audience fit, verifiability, production effort and measurability. Say when the runner-up would win. For a single asset give the best version directly.
+
+## Match the job
+
+- **Write or adapt**. Use the relevant [format](references/formats.md). Preserve claims and material terms across channels. Include a concrete first frame or hook, credible payoff and a feasible next action. Make the destination deliver the promise. Match an explicit length or structure.
+- **Audit or map a journey**. Quote the problem briefly, replace it at the exact touchpoint and identify the data or product change needed. Use [journeys](references/journeys.md) for eligibility, timing, channel permission, success, error, refusal and stop paths. Include every requested touchpoint. Distinguish people already booked for this event (service information only) from prior customers with separate marketing permission. If ambiguous, give the two branches.
+- **Test or learn**. Use [experiments](references/experiments.md). Give the control and challenger words. State what changes, what stays fixed, assignment unit, denominator, window, outcome and harm measure. For results show counts and differences, data limitations and a decision. Link the rewrite to a specific explanation the data leaves open. Keep exploratory creative comparisons separate from single-variable tests. Compare outcomes per assigned eligible person or account, not just clicks. Never infer causality from a before/after comparison or a win from a proxy. Show percentage-point changes for comparable rates.
+- **Structured handoff**. When requested use the [linked record format](references/evidence.md#handoff). Keep the source of each claim traceable. Carry prior learning only as far as the evidence allows.
+
+## Before delivery
+
+Check every requested part, count and length against the brief. For each draft, ensure a concrete observation backs the promise and the next action is actually available. Trim method explanation before cutting a deliverable. Read the message as someone deciding what will happen after the click, what they owe, what they can decline and how to leave. Remove unsupported numbers, quotes, guarantees, invented endorsements, artificial delays and pressure. Substitute a real demonstration or a useful ungated instruction. Never invent access, capacity, proof or consent. Suppress stale or completed reminders. Don't publish, spend, contact people, sign up, or change a live product as part of drafting.
+
+Worked examples use fictional data. See [sample report campaign](examples/sample-report.md), [atölye ve kontenjan](examples/workshop.md), and [trial and win-back](examples/trial.md). They are optional, not brand facts.

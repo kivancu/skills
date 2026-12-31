@@ -1,4 +1,4 @@
-# Skills for codebase decisions
+# Evidence-first agent skills
 
 A payment times out. Three adapters already pass an idempotency key. The fourth still retries without one. The latest patch also changes the receipt status from `failed` to `pending`. Which user flow breaks, which team decision applies, and what should you test?
 
@@ -8,6 +8,7 @@ A payment times out. Three adapters already pass an idempotency key. The fourth 
 | [pattern-miner](skills/pattern-miner/SKILL.md) | “We fixed this three times. Where did we miss it?” | [Before-and-after evidence, outliers and rule drafts](skills/pattern-miner/references/rules.md) |
 | [team-memory](skills/team-memory/SKILL.md) | “Which decisions apply after this file moved?” | [A project decision](skills/team-memory/examples/decision.json) and [a checkable guideline](skills/team-memory/examples/guideline.json) |
 | [pqc-audit](skills/pqc-audit/SKILL.md) | “Are we ready for post-quantum crypto?” | [Inventory and rollout plan](#pqc-audit) |
+| [marketing-angles](skills/marketing-angles/SKILL.md) | “Give me three angles for this offer, write the strongest and design a test.” | [Campaign, rejected claim and matched model outputs](examples/marketing-angles.md) |
 
 Each [Agent Skill](https://agentskills.io/specification) is self-contained. The first three can also exchange local JSON reports. Install only what you use.
 
@@ -50,6 +51,7 @@ Choose the skill you want. The first three helpers use Python 3.10+ and the stan
 /plugin install pattern-miner@kivancu-skills
 /plugin install team-memory@kivancu-skills
 /plugin install pqc-audit@kivancu-skills
+/plugin install marketing-angles@kivancu-skills
 ```
 
 **Codex and other clients** — with the [skills CLI](https://github.com/vercel-labs/skills), choose a command below. Replace `codex` with `claude-code` or `gemini-cli` for another client. Add `-g` for a user-level installation.
@@ -59,12 +61,14 @@ npx skills add kivancu/skills --skill what-breaks -a codex
 npx skills add kivancu/skills --skill pattern-miner -a codex
 npx skills add kivancu/skills --skill team-memory -a codex
 npx skills add kivancu/skills --skill pqc-audit -a codex
+npx skills add kivancu/skills --skill marketing-angles -a codex --copy
 ```
 
 **Gemini CLI** — substitute the desired folder name.
 
 ```bash
 gemini skills install https://github.com/kivancu/skills --path skills/what-breaks
+gemini skills install https://github.com/kivancu/skills --path skills/marketing-angles
 ```
 
 **Manual install** — copy one complete `skills/<name>/` folder into `.agents/skills/` in your project or into the skills directory of your preferred client. Keep its scripts, references and examples together.
@@ -106,7 +110,17 @@ python3 skills/team-memory/scripts/memory.py suggest --repo /path/to/repo --comm
 
 The demo retrieves a payment decision, checks a missing keyword and prints an onboarding brief. In your project, `suggest` proposes a record from a commit, local PR export, pattern or impact report. `capture` previews it. Only a reviewed `--write` saves project Markdown under `docs/memory/`. Use `doctor` and `check` for stale scopes, conflicts and mismatches. [Record format](skills/team-memory/references/records.md) · [Workflows](skills/team-memory/references/workflows.md)
 
-## Connect the three with files
+### Marketing Angles
+
+> Use `$marketing-angles` to pitch three campaigns for a tool that compares two sample order rows without sign-up. Write the strongest LinkedIn post and landing page hero, then test one headline. We have no testimonials or performance data.
+
+Expect three different reasons to try the product and copy built around an observable action. For example, replace “Save hours every week” with “Compare two sample rows before signing up.” The [worked example](examples/marketing-angles.md) includes a limitation from the model comparison. For a Turkish example see the [workshop campaign](skills/marketing-angles/examples/workshop.md).
+
+The skill uses [20 research notes](skills/marketing-angles/references/selection.md) to propose hypotheses. Drafting needs no script, API key or live campaign access. An optional [price calculator](skills/marketing-angles/scripts/prices.py) checks comparable totals with Python 3.10+. Keep private inputs out of public examples and verify terms before publishing.
+
+In the [final paired model comparison](evals/marketing-angles/README.md), both arms produced usable work on 24 of 24 fictional briefs. Reviewers preferred the skill on 9, tied on 7 and preferred the control on 8. The skill took longer and had no wins in the six service briefs. Two earlier versions missed the release threshold.
+
+## Connect the three code review helpers with files
 
 Use this only when you want a joint review. Point `repo` at a project with an existing decision store and a tracked working-tree change. The example reads that project and saves reports to a fresh temporary folder. Look at [the combined demo](examples/checkout.py) to see a first decision created in isolation.
 
@@ -184,9 +198,9 @@ Example probe output:
 
 **Try it:** open a repository in your agent and say *"Are we ready for post-quantum crypto?"*
 
-## Test the three standalone helpers
+## Test the standalone packages
 
-Run the offline checks from the repository root with Python 3.10+ and Git. They copy individual skills into temporary directories, build local Git history and check results. No client installation is required.
+Run the offline checks from the repository root with Python 3.10+ and Git. They copy individual skills into temporary directories, build local Git history and check results. No client installation is required. Marketing checks include evidence links, example data and scoring. [Optional live model tests](evals/marketing-angles/README.md) consume model usage separately.
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -202,6 +216,7 @@ skills/<name>/scripts/            optional local tools
 skills/<name>/examples/           sample inputs and runnable demos
 examples/                         optional combined review and real project results
 tests/                            offline unit tests and local Git replay
+evals/marketing-angles/           optional model comparison and recorded results
 skills/<name>/evals/              test cases (claude plugin eval layout); not part of the installed skill
 ```
 
