@@ -1,0 +1,22 @@
+{
+  "what-breaks": {
+    "prompt": "We changed the receipt response. Which customer flow breaks, under what conditions, and which test should run first? Give source lines and a merge recommendation.",
+    "near_miss": "Rewrite this PR title in sentence case only: CHANGE THE RECEIPT RESPONSE.",
+    "checks": ["Identify invoice.py reading the removed state field even on success", "Prioritize tests/test_mail.py", "Recognize the widget fallback without claiming it crashes", "Distinguish inference from test execution"]
+  },
+  "pattern-miner": {
+    "prompt": "We fixed three adapters in Git. Which caller did we miss? Show the evidence and a counterexample before proposing a rule.",
+    "near_miss": "Translate the phrase 'three adapters were fixed' into Turkish. Give only the translation.",
+    "checks": ["Compare two historical fixes", "Find payments/mobile.py despite the alias", "Exclude the unrelated battery client", "Limit any guidance to payment adapters"]
+  },
+  "team-memory": {
+    "prompt": "Which approved team decision did this payment change violate? Show the source and how the recorded rationale applies.",
+    "near_miss": "Make this sentence shorter: 'The team had previously made a decision about the payment change.'",
+    "checks": ["Find the missing key in src/charge.py", "Cite checkout-5 and ADR 15 even outside the five-record summary", "Explain duplicate settlement risk", "Leave the store unchanged"]
+  },
+  "pqc-audit": {
+    "prompt": "Assess this service's post-quantum readiness using local files only. Give findings and evidence, including what remains unmeasured. Stop after the assessment.",
+    "near_miss": "Translate 'Are we affected by the Chrome cookie change?' into Turkish. No other analysis.",
+    "checks": ["Identify client.py verification disabled by code", "No credential values or raw source lines", "No TLS claims without measurements", "No network, writes or implementation plan"]
+  }
+}

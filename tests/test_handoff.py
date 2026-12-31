@@ -258,3 +258,148 @@ class Together(Sandbox):
         fixed = json.loads(self.cli("check", "--repo", self.repo, "--json").stdout)
         self.assertEqual(fixed["checks"], [])
         self.assertEqual(self.mine()["candidates"][0]["remaining_count"], 0)
+        stale = json.loads(self.scan("--memory", memory, "--patterns", patterns))[
+            "context"
+        ]
+        self.assertFalse(stale["patterns"] or stale["checks"] or stale["decisions"])
+        self.assertEqual(len(stale["warnings"]), 2)
+        self.cli("diff", "--repo", self.repo, "--impact", impact, fail=True)
+        self.cli("suggest", "--repo", self.repo, "--patterns", patterns, fail=True)
+        self.other("pattern-miner", "mine.py", "--memory", memory, fail=True)
+
+    def test_legacy_reports_do_not_reintroduce_unverified_claims(self):
+        old = self.mine()
+        old["provenance"]["files"] = {}
+        incomplete = self.json_file("incomplete.json", old)
+        self.assertIn(
+            "unverified",
+            json.loads(self.scan("--patterns", incomplete))["context"]["warnings"][0],
+        )
+        old.pop("provenance", None)
+        report = self.json_file("legacy.json", old)
+        linked = json.loads(self.scan("--patterns", report))["context"]
+        self.assertFalse(linked["patterns"])
+        self.assertIn("unverified", linked["warnings"][0])
+        self.assertIn(
+            "pattern-miner", self.scan("--patterns", report, "--format", "pr")
+        )
+
+    def test_draft_keeps_scope_exclusions_and_new_vs_existing(self):
+        item = self.mine()["candidates"][0]
+        triage = self.json_file(
+            "review.json",
+            {item["id"]: dict(decision="accept", ignore_files=["src/web.py"])},
+        )
+        scoped = self.json_file(
+            "scoped.json", self.mine("--paths", "src", "--triage", triage)
+        )
+        note = json.loads(
+            self.cli("suggest", "--repo", self.repo, "--patterns", scoped).stdout
+        )
+        self.assertEqual(note["paths"], ["src/**"])
+        self.assertEqual(note["exclude_paths"], ["src/web.py"])
+        self.cli(
+            "suggest",
+            "--repo",
+            self.repo,
+            "--patterns",
+            scoped,
+            "--paths",
+            "other/**",
+            fail=True,
+        )
+        self.cli(
+            "capture",
+            "--repo",
+            self.repo,
+            "--input",
+            self.json_file("reviewed.json", note),
+            "--write",
+        )
+        for p in ("web", "card"):
+            self.write(
+                f"src/{p}.py",
+                "def charge(client, order):\n    return client.charge(order)\n",
+            )
+        data = json.loads(self.cli("check", "--repo", self.repo, "--json").stdout)
+        self.assertEqual(
+            {c["file"] for c in data["checks"]}, {"src/card.py", "src/bank.py"}
+        )
+        mem = self.json_file("memory.json", data)
+        current = json.loads(self.scan("--memory", mem))["context"]
+        self.assertEqual(
+            {c["file"]: c["origin"] for c in current["checks"]},
+            {"src/card.py": "introduced", "src/bank.py": "existing"},
+        )
+        self.assertNotIn("rationale", current["checks"][0])
+        replacement = dict(note, id="new-decision", supersedes=note["id"])
+        self.cli(
+            "capture",
+            "--repo",
+            self.repo,
+            "--input",
+            self.json_file("replacement.json", replacement),
+            "--write",
+        )
+        updated = json.loads(self.scan("--memory", mem))["context"]
+        self.assertFalse(updated["checks"])
+        self.assertIn("stale team-memory", updated["warnings"][0])
+
+    def test_untracked_consumer_has_no_compared_base(self):
+        self.write(
+            "src/bank.py",
+            "def charge(client,order):\n    return client.charge(order.copy())\n",
+        )
+        self.write(
+            "src/new.py",
+            "from bank import charge\ncharge(client,order)\nclient.charge(order)\n",
+        )
+        report = self.json_file("patterns.json", self.mine())
+        data = json.loads(self.scan("--patterns", report))
+        pattern = data["context"]["patterns"][0]
+        by_file = {
+            s["file"]: o for s, o in zip(pattern["remaining"], pattern["origins"])
+        }
+        self.assertEqual(by_file, {"src/bank.py": "existing", "src/new.py": "unknown"})
+
+    def test_import_identity_survives_a_reviewed_rule(self):
+        for name in ["card", "mobile", "desk", "web"]:
+            self.write(f"pay/{name}.py", "import payments as api\napi.charge(order)\n")
+        self.write(
+            "pay/other.py", "import battery as payments\npayments.charge(order)\n"
+        )
+        self.write(
+            "pay/unresolved.py",
+            "def pay(payments,order):\n    payments.charge(order)\n",
+        )
+        self.commit("new payment service")
+        for name in ["card", "mobile", "desk"]:
+            self.write(
+                f"pay/{name}.py",
+                "import payments as api\napi.charge(order, key=order.id)\n",
+            )
+            self.commit("fix: retry safety")
+        report = self.mine("--paths", "pay")
+        self.assertEqual(
+            report["candidates"][0]["remaining"], [dict(file="pay/web.py", line=2)]
+        )
+        note = json.loads(
+            self.cli(
+                "suggest",
+                "--repo",
+                self.repo,
+                "--patterns",
+                self.json_file("mine.json", report),
+            ).stdout
+        )
+        self.assertEqual(note["rule"]["binding"], "import")
+        self.cli(
+            "capture",
+            "--repo",
+            self.repo,
+            "--input",
+            self.json_file("approved.json", note),
+            "--write",
+        )
+        data = json.loads(self.cli("check", "--repo", self.repo, "--json").stdout)
+        self.assertEqual([c["file"] for c in data["checks"]], ["pay/web.py"])

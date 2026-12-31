@@ -1,8 +1,8 @@
 # Measurement recipes
 
-Every recipe below measures behavior: what a handshake actually negotiated, or whether a server actually refused something. Reading config only tells you what someone intended. Record the command and the output line in the report.
+Every recipe below measures behavior: what a handshake actually negotiated, or whether a server actually refused something. Reading config only tells you what someone intended. Record a sanitized command and only the result fields needed for the report.
 
-Probe only hosts the project owns or operates. The public endpoint used for outbound tests (`www.cloudflare.com`) is fine to call once per runtime.
+Probe only hosts the project owns or operates. Use an external reference endpoint only when the requested scope permits it. In offline mode skip all network commands.
 
 ## Contents
 1. Inbound TLS (`tls_probe.py`)
@@ -27,12 +27,14 @@ The probe needs an `openssl` CLI ≥ 3.5. On macOS, run `brew install openssl@3`
 | Column | Meaning |
 |---|---|
 | `negotiated group` | The group the server picked when offered OpenSSL's defaults (hybrid first). `X25519MLKEM768` means it works today. `X25519`, `secp256r1` and similar mean classical. TLS 1.2 shows the ephemeral key type instead. |
-| `hybrid PQ accepted` | Whether the handshake succeeded with `X25519MLKEM768` as the only group offered. "yes" + a classical negotiated group = supported but not preferred (a server-preference setting). "no" = not supported. |
+| `hybrid PQ observed` | Yes if either handshake negotiated the hybrid group. A negative describes the observed offer on this connection only. |
+| `hybrid-only offer` | Result of offering only the hybrid group. Timeouts, transport failures and missing negotiated groups stay unknown. Report the reason. |
 | `chain` | Key type of each certificate as served, leaf first. When Python ≥ 3.13 can build the verified chain, the trust-store root is appended and marked `[trust store]`. |
 
 **Flags:**
-- `ca-key-ec-p256`: a CA key in the chain uses P-256, so Chrome blocks the site from 2027-03-15.
-- `no-hybrid-pq`
+- `ca-key-ec-p256`: verify the trust root against [the current policy](timeline.md). A locally trusted private PKI is outside this Chrome change.
+- `no-hybrid-pq` means a classical connection succeeded and the second offer met an explicit rejection. Confirm the cause before generalizing.
+- `hybrid-unmeasured` means insufficient evidence. `inconsistent-handshakes` preserves a positive observation despite a subsequent rejection.
 - `not-tls1.3`
 - `chain-does-not-verify`
 - `rsa-under-2048`
@@ -51,12 +53,14 @@ echo | openssl s_client -connect HOST:443 -servername HOST -showcerts 2>/dev/nul
 
 ## 2. Outbound TLS per runtime
 
-Run each check with the runtime the application uses, inside its image. In every recipe below, `kex=X25519MLKEM768` (or the group name) means hybrid PQ.
+Run checks inside the authorized application image. Use an approved project host with known hybrid support. A classical negotiation describes this connection only. If group reporting is unavailable, mark it unmeasured.
 
 **Python:**
 ```bash
-docker run --rm -v "$PWD/scripts:/s:ro" --entrypoint python3 IMAGE -I /s/outbound_kex.py
+docker run --rm -v "$PWD/scripts:/s:ro" --entrypoint python3 IMAGE -I /s/outbound_kex.py --host HOST
 ```
+
+The following Cloudflare recipes and the optional Python `--cloudflare-trace` mode require explicit permission for a public reference check. Skip them for project-only or offline work. Record the reference host separately from the project's actual endpoints.
 
 **Node.js:**
 ```bash

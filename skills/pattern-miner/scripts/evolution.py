@@ -6,24 +6,24 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from patterns import HISTORY, calls_in_line, candidate, dotted, useful
+from patterns import HISTORY, calls_in_line, candidate, useful
+from receivers import receivers
 
 PREFERENCE = "keyword_convention"
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 
 
-def python_calls(tree):
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            name = dotted(node.func)
-            if useful(name) and NAME.fullmatch(name):
-                yield (
-                    name,
-                    node.lineno,
-                    node.end_lineno,
-                    {kw.arg for kw in node.keywords},
-                )
+def python_calls(tree, path):
+    for node, (name, resolved) in receivers(tree, path).items():
+        if useful(name) and NAME.fullmatch(name):
+            yield (
+                name,
+                node.lineno,
+                node.end_lineno,
+                {kw.arg for kw in node.keywords},
+                resolved,
+            )
 
 
 def changed_files(patch, allowed):
@@ -44,21 +44,25 @@ def intersects(lo, hi, start, length):
     return (lo <= start + length - 1 and hi >= start) if length else lo <= start < hi
 
 
-def transformations(before, after, ranges):
-    old = list(python_calls(ast.parse(before)))
-    new = list(python_calls(ast.parse(after)))
+def transformations(before, after, ranges, path):
+    old = list(python_calls(ast.parse(before), path))
+    new = list(python_calls(ast.parse(after), path))
     for a, b, c, d in ranges:
         left = [v for v in old if intersects(v[1], v[2], a, b)]
         right = [v for v in new if intersects(v[1], v[2], c, d)]
-        for name, line, _, keys in left:
-            same = [v for v in right if v[0] == name]
+        for name, line, _, keys, bound in left:
+            same = [v for v in right if v[0] == name and v[4] == bound]
             if len(same) == 1 and sum(v[0] == name for v in left) == 1:
                 added = same[0][3]
                 if None not in keys | added and keys < added:
                     for kw in sorted(added - keys):
-                        yield ("require_keyword", name, kw), line, same[0][1]
-            elif len(left) == len(right) == 1 and name != right[0][0]:
-                yield ("replace_call", name, right[0][0]), line, right[0][1]
+                        yield ("require_keyword", name, kw, bound), line, same[0][1]
+            elif (
+                len(left) == len(right) == 1
+                and name != right[0][0]
+                and bound == right[0][4]
+            ):
+                yield ("replace_call", name, right[0][0], bound), line, right[0][1]
 
 
 def js_replacements(patch, allowed):
@@ -91,7 +95,7 @@ def js_replacements(patch, allowed):
                 and NAME.fullmatch(old[0])
                 and NAME.fullmatch(after[0])
             ):
-                yield ("replace_call", old[0], after[0]), path, n, new
+                yield ("replace_call", old[0], after[0], False), path, n, new
             old = new = None
 
 
@@ -114,7 +118,7 @@ class History:
                 continue
             try:
                 old, new = blobs(sha, path)
-                for key, left, right in transformations(old, new, ranges):
+                for key, left, right in transformations(old, new, ranges, path):
                     add(key, path, left, right)
             except (ValueError, SyntaxError, RecursionError):
                 stats["skipped_pairs"] += 1
@@ -122,11 +126,11 @@ class History:
     def candidates(self, minimum, removals):
         result = []
         covered = set()
-        for (kind, name, value), commits in sorted(self.hits.items()):
+        for (kind, name, value, bound), commits in sorted(self.hits.items()):
             if len(commits) < minimum:
                 continue
             is_kw = kind == "require_keyword"
-            key = f"{kind}/{name}/{value}"
+            key = ("import/" if bound else "") + f"{kind}/{name}/{value}"
             title = (
                 f"{name} gained {value} in {len(commits)} fix commits"
                 if is_kw
@@ -139,6 +143,7 @@ class History:
                 list(commits.values()),
                 hint="Compare the before and after lines. Check the remaining callers for intentional exceptions.",
             )
+            item["receiver"] = "import" if bound else "spelling"
             item["rule"] = dict(
                 kind=kind,
                 call=name,
@@ -168,12 +173,21 @@ class Current:
 
     def observe(self, path, text):
         if path.endswith(".py"):
-            for name, line, _, keys in python_calls(ast.parse(text)):
-                self.sites[name].append((dict(file=path, line=line), keys))
+            for name, line, _, keys, bound in python_calls(ast.parse(text), path):
+                self.sites[name, bound].append((dict(file=path, line=line), keys))
         else:
             for i, line in enumerate(text.splitlines(), 1):
                 for name in calls_in_line(line):
-                    self.sites[name].append((dict(file=path, line=i), None))
+                    self.sites[name, False].append((dict(file=path, line=i), None))
+
+    def uncertain(self, name, keyword):
+        short = ".".join(name.split(".")[-2:])
+        return [
+            loc
+            for loc, keys in self.sites.get((short, False), ())
+            if keys is not None
+            and (not keyword or (None not in keys and keyword not in keys))
+        ][:100]
 
     def attach(self, hits, preferences):
         known = set()
@@ -183,16 +197,19 @@ class Current:
             if not name:
                 continue
             keyword = rule.get("keyword")
-            known.add((name, keyword))
+            bound = h.get("receiver") == "import"
+            known.add((name, keyword, bound))
+            if bound:
+                h["unresolved"] = self.uncertain(name, keyword)
             h["remaining"] = [
                 loc
-                for loc, keys in self.sites[name]
+                for loc, keys in self.sites.get((name, bound), ())
                 if not keyword
                 or (keys is not None and None not in keys and keyword not in keys)
             ]
         if not preferences:
             return
-        for name, sites in self.sites.items():
+        for (name, bound), sites in self.sites.items():
             eligible = [
                 (loc, keys)
                 for loc, keys in sites
@@ -205,17 +222,20 @@ class Current:
                 if (
                     n == len(eligible)
                     or n * 4 < 3 * len(eligible)
-                    or (name, keyword) in known
+                    or (name, keyword, bound) in known
                 ):
                     continue
                 example = [loc for loc, keys in eligible if keyword in keys]
                 hit = candidate(
                     PREFERENCE,
-                    name + "/" + keyword,
+                    ("import/" if bound else "") + name + "/" + keyword,
                     f"{n} of {len(eligible)} calls to {name} pass {keyword}",
                     example,
                     hint="Compare the minority sites with the dominant convention before proposing a rule.",
                 )
+                hit["receiver"] = "import" if bound else "spelling"
+                if bound:
+                    hit["unresolved"] = self.uncertain(name, keyword)
                 hit["rule"] = dict(kind="require_keyword", call=name, keyword=keyword)
                 hit["remaining"] = [
                     loc for loc, keys in eligible if keyword not in keys
@@ -264,8 +284,13 @@ def draft(items, mode, selected):
                     message=guidance(rule),
                 )
             )
+            filters = {}
+            if c.get("paths"):
+                filters["include"] = ["/" + p for p in c["paths"]]
             if c.get("ignore_files"):
-                rules[-1]["paths"] = {"exclude": c["ignore_files"]}
+                filters["exclude"] = ["/" + p for p in c["ignore_files"]]
+            if filters:
+                rules[-1]["paths"] = filters
         return json.dumps({"rules": rules}, indent=2)
     destination = "AGENTS.md" if mode == "agents" else "CLAUDE.md"
     lines = [f"## Proposed guidance for {destination}", ""]
@@ -275,6 +300,8 @@ def draft(items, mode, selected):
             + guidance(item["rule"])
             + f" Review exceptions before adoption. (`{item['id']}`)"
         )
+        if item.get("paths"):
+            lines.append("  Scope · " + ", ".join(item["paths"]))
         if item.get("ignore_files"):
             lines.append("  Exceptions · " + ", ".join(item["ignore_files"]))
     return "\n".join(lines)

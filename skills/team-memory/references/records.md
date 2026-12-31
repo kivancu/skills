@@ -6,6 +6,7 @@ One record lives at `docs/memory/entries/<team>/YYYY-MM-<id>.md`. Shared and tie
 |---|---|
 | `id`, `summary`, `body`, `source` | Required. Use a stable lowercase hyphenated slug, a one-line summary, rationale and a traceable source. |
 | `topics`, `paths` | At least one topic slug. Add repository paths or globs. A single star matches one segment and `**` can cross directories. |
+| `exclude_paths` | Exact repository-relative file exceptions from reviewed guidance. Recheck ownership after renames. |
 | `kind`, `priority` | Default `decision` and `normal`. Other kinds are `guideline`, `note`, `spike` and `thread`. Use `high` for a priority entry. |
 | `decided_on`, `review_by` | ISO dates. Decision date defaults to today. Review date is optional. |
 | `teams`, `ratified_by` | Slug lists. Record approvals only when a named team has actually agreed. Multi-team and core decisions carry a pending label until ratified. |
@@ -14,7 +15,7 @@ One record lives at `docs/memory/entries/<team>/YYYY-MM-<id>.md`. Shared and tie
 | `conflicts_with`, `depends_on` | Lists of existing IDs. A conflict is visible from both sides. Recall also follows immediate dependencies. |
 | `supersedes` | ID of an active predecessor. Include the prior core or multi-team decision's teams and their approvals. The original stays in history. |
 | `status` | Active by default. An explicitly retired record can be marked `archived` in a reviewed edit. |
-| `pattern_id`, `rule` | Optional link to the reviewed pattern and a scoped call check. See [checks and drafts](workflows.md). |
+| `pattern_id`, `rule` | Optional link to a reviewed pattern and a scoped call check. A rule with `"binding": "import"` requires a resolved Python import, including aliases. Without it, a literal call spelling can also match. See [checks and drafts](workflows.md). |
 
 ## Maintenance
 

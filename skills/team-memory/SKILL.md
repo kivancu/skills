@@ -1,6 +1,6 @@
 ---
 name: team-memory
-description: Record and recall engineering decisions across agents using project Markdown. Use for PR or commit decision drafts, onboarding, stale policies, renamed files, conflicting decisions or code that may violate a recorded convention.
+description: Retrieve, check or draft recorded team decisions in project Markdown. Use to recall approved policies after a file move, find conflicting decisions, onboard teammates or check code against agreed rules. Skip personal reminders and commit-message editing.
 license: MIT
 ---
 
@@ -14,13 +14,15 @@ Read `CORE.md` if present. From this skill directory point the Python 3.10+ help
 
 ```bash
 python3 scripts/memory.py recall --repo /path/to/repo --topics payments
-python3 scripts/memory.py diff --repo /path/to/repo --base main --head HEAD
+python3 scripts/memory.py diff --repo /path/to/repo --base main --strict --json
 python3 scripts/memory.py diff --repo /path/to/repo --paths src/checkout/receipt.py
 python3 scripts/memory.py onboard --repo /path/to/repo
 python3 scripts/memory.py check --repo /path/to/repo --json
 ```
 
-A bare `diff` compares tracked changes with HEAD. `--impact scan.json` selects files from a supplied impact report. For retired entries use `recall --history`. Review both sides of conflicts. Distinguish pending decisions, path moves, overdue reviews and code mismatches. Check exceptions before recommending a fix.
+A bare `diff` compares tracked changes with HEAD. For a PR, use its merge base with a matching checkout. `--impact scan.json` selects files from a fresh impact report. `diff --base main --head HEAD` retrieves decisions for historical paths only. It skips code checks. Report the check status, unmet rule, source and rationale even when the summary omits that entry.
+
+For retired entries use `recall --history`. Review both sides of conflicts. Distinguish pending decisions, path moves, overdue reviews and code mismatches. Check exceptions before recommending a fix.
 
 ## Propose and save
 

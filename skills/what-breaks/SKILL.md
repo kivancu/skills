@@ -1,6 +1,6 @@
 ---
 name: what-breaks
-description: Assess a proposed change, diff or PR. Trace Python callers and likely tests, find contract changes and check a release against relevant decisions. Use for blast radius, compatibility, rollout order, Mermaid impact maps and PR review summaries.
+description: Trace the impact of a proposed change, diff or PR. Find the user flow that breaks, the consumer of a changed contract, and the first regression test. Use for compatibility and rollout decisions. Skip PR copy editing and pure history searches.
 license: MIT
 ---
 
@@ -19,12 +19,12 @@ python3 scripts/impact.py scan --repo /path/to/repo --base HEAD --depth 4 --form
 python3 scripts/impact.py scan --repo /path/to/repo --symbol capture_status
 ```
 
-3. Inspect direct and indirect callers. Check aliases, enum handling, response readers, delayed jobs, stored data and mixed versions. A text or unique-name edge needs verification. Look beyond the suggested test files. Mention skipped paths, limits, external systems and unresolved dispatch.
-4. If provided, pass `--patterns patterns.json` or `--memory memory.json` to surface overlapping fixes and decisions. Use fresh reports for the same checkout, verify the rule, and distinguish an existing mismatch from one introduced by this diff. See [scan formats and limits](references/scan.md).
+3. Follow a changed output to the line that reads it. Compare required indexing, default values, guarded reads and unrelated fields. Check the caller path through jobs, stored data and mixed versions. A text or unique-name edge needs verification.
+4. If provided, pass `--patterns patterns.json` or `--memory memory.json` to surface overlapping fixes and decisions. Separate introduced, existing and uncertain issues. Regenerate reports marked stale or unverified before citing them. See [scan formats and limits](references/scan.md).
 
 ## Return a decision
 
-Use the [nine areas and evidence rules](references/review.md). Separate observed failures from inferences, state remaining questions and propose rollout, rollback and focused tests. Keep sensitive values out of the answer. A reviewer decides whether to release.
+Start with the strongest supported chain: producer change → consumer line → user-visible effect → first test and expected result. Say which failures are inferred, where coverage ends, and how to roll forward or back. For a full assessment use the [nine areas and evidence rules](references/review.md). Keep sensitive values out of the answer. A reviewer decides whether to release.
 
 Default to a short response. `--format pr` gives a draft with test locations. For a detailed report follow [this example](examples/report.json). The validator checks cited locations and internal consistency. Review the reasoning and run any authorized tests separately.
 

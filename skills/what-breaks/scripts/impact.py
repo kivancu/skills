@@ -12,7 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from related import related  # noqa: E402
-from review import context, diagram, review  # noqa: E402
+from provenance import snapshot  # noqa: E402
+from review import context, diagram, review, violations  # noqa: E402
 from tracing import SOURCE, Graph  # noqa: E402
 
 DIMENSIONS = (
@@ -79,7 +80,7 @@ def local_file(root, rel):
     return path
 
 
-def scan(root, symbols, base, limit, depth, history):
+def scan(root, symbols, base, limit, depth, history, versions):
     """Search a working tree. Never print source lines or execute a project helper."""
     require(symbols or base, "provide --symbol or --base")
     changed = []
@@ -125,6 +126,14 @@ def scan(root, symbols, base, limit, depth, history):
                 delta = git(root, "--literal-pathspecs", *flags, "-U0", sha, "--", rel)
                 graph.add(rel, current)
                 cached[rel] = current
+                if versions is not None and rel.endswith(".py"):
+                    try:
+                        versions[rel] = (
+                            violations(before, rel),
+                            violations(current, rel),
+                        )
+                    except (SyntaxError, ValueError, RecursionError):
+                        graph.notices.add("Some issue origins could not be compared")
                 inferred.extend(sorted(graph.change(rel, before, current, delta)))
             except (ValueError, OSError, RecursionError):
                 graph.notices.add("Some changed files could not be inspected")
@@ -137,19 +146,24 @@ def scan(root, symbols, base, limit, depth, history):
         s: re.compile(r"(?<!\w)" + re.escape(s) + r"(?!\w)") for s in terms[:32]
     }
     if (root / ".git").exists():
-        paths = [
-            os.fsdecode(p)
-            for p in git(
-                root,
-                "ls-files",
-                "-z",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-                "--",
-            ).split(b"\0")
-            if p
-        ]
+        paths = []
+        listing = git(
+            root,
+            "ls-files",
+            "-t",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--",
+        )
+        for entry in listing.split(b"\0"):
+            if not entry:
+                continue
+            rel = os.fsdecode(entry[2:])
+            paths.append(rel)
+            if versions is not None and entry.startswith(b"? "):
+                versions[rel] = None  # Untracked consumers have no compared base.
         scope = "tracked and non-ignored untracked files"
     else:
         paths = [
@@ -219,8 +233,20 @@ def scan(root, symbols, base, limit, depth, history):
             except (ValueError, subprocess.SubprocessError):
                 impact["limits"].append("Co-change history unavailable")
         related(impact, inspected, changed, history_data)
+    evidence = (
+        set(changed)
+        | {e["file"] for e in impact["edges"]}
+        | {t["file"] for t in impact["tests"]}
+    )
+    evidence.update(h["locator"].rsplit(":", 1)[0] for h in hits)
     return {
         "schema": "what-breaks/v1",
+        "provenance": snapshot(
+            root,
+            evidence,
+            dict(mode="diff" if base else "symbols", symbols=symbols, depth=depth),
+            sha if base else None,
+        ),
         "impact": impact,
         "scope": scope,
         "hint": None
@@ -481,10 +507,11 @@ def main():
         require(args.limit > 0, "limit must be positive")
         require(0 < args.depth <= 20, "use a depth of 1 to 20")
         require(0 <= args.history <= 5000, "history must be between 0 and 5000")
+        versions = {} if args.patterns or args.memory else None
         result = scan(
-            root, args.symbol, args.base, args.limit, args.depth, args.history
+            root, args.symbol, args.base, args.limit, args.depth, args.history, versions
         )
-        result["context"] = context(result, args.patterns, args.memory)
+        result["context"] = context(result, args.patterns, args.memory, root, versions)
         if args.format == "json":
             print(json.dumps(result, indent=2))
         else:

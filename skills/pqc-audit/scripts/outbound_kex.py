@@ -4,13 +4,13 @@
 Run it with the interpreter your application actually runs, inside the application's image,
 because the answer depends on the OpenSSL that interpreter links, not on your laptop:
 
-  docker run --rm -v "$PWD/scripts:/s:ro" --entrypoint python3 IMAGE -I /s/outbound_kex.py
-  kubectl exec deploy/APP -- python3 -I - < outbound_kex.py      # only with the owner's OK
+  docker run --rm -v "$PWD/scripts:/s:ro" --entrypoint python3 IMAGE -I /s/outbound_kex.py --host HOST
+  kubectl exec -i deploy/APP -- python3 -I - --host HOST < outbound_kex.py
 
 It prints the linked OpenSSL, then the group negotiated with an endpoint that supports hybrid
 post-quantum key exchange:
   - Python >= 3.15: SSLSocket.group() reports it directly (documented API).
-  - Older Python: reads the `kex=` line of https://www.cloudflare.com/cdn-cgi/trace
+  - Older Python: only with --cloudflare-trace, read the `kex=` line of https://www.cloudflare.com/cdn-cgi/trace
     (works today but is not a documented Cloudflare interface; treat as best effort).
 
 Exit code: 0 = hybrid PQ negotiated, 1 = classical only, 2 = could not measure.
@@ -44,8 +44,10 @@ def via_trace(timeout: float) -> str | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--host", default="www.cloudflare.com",
-                    help="endpoint known to accept X25519MLKEM768 (used with SSLSocket.group())")
+    endpoint = ap.add_mutually_exclusive_group(required=True)
+    endpoint.add_argument("--host", help="authorized project hostname for SSLSocket.group()")
+    endpoint.add_argument("--cloudflare-trace", action="store_true",
+                          help="explicitly request a separate public Cloudflare test")
     ap.add_argument("--timeout", type=float, default=10.0)
     a = ap.parse_args()
 
@@ -53,12 +55,13 @@ def main() -> int:
     print(f"openssl: {ssl.OPENSSL_VERSION}")
     group, method = None, None
     try:
-        group = via_group_api(a.host, a.timeout)
-        method = f"SSLSocket.group() against {a.host}" if group else None
-        if not group:
+        if a.cloudflare_trace:
             group, method = via_trace(a.timeout), "cloudflare cdn-cgi/trace kex= (best effort)"
+        else:
+            group = via_group_api(a.host, a.timeout)
+            method = f"SSLSocket.group() against {a.host}"
     except Exception as exc:  # network policy, proxy, DNS: report, do not guess
-        print(f"result:  could not measure ({type(exc).__name__}: {exc})")
+        print(f"result:  could not measure ({type(exc).__name__})")
         return 2
     if not group:
         print("result:  could not measure (no group reported)")

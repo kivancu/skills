@@ -13,7 +13,7 @@ python3 scripts/memory.py suggest --repo . --impact /tmp/impact.json
 
 - `--pr` accepts local JSON containing `title`, `body`, `url` or `number`, and optional `files` as strings or objects with `path` or `filename`. A GitHub CLI export with `gh pr view NUMBER --json number,title,body,url,files` works. No API access is needed by the helper.
 - `--commit` uses the local subject, rationale paragraphs and Git paths. Supply paths for merge commits where needed. Short or ambiguous descriptions need manual clarification. Check the date, source, path coverage, rationale and review status before saving.
-- `--patterns` consumes `pattern-miner/v1`. Select one proposed rule. Inspect the evidence and set the narrowest meaningful paths. The default is the reported files after listed exceptions. Recheck exclusions when broadening a scope.
+- `--patterns` consumes `pattern-miner/v1`. Select one proposed rule. The draft inherits the miner's explicit scope or defaults to the reported files. Keep `exclude_paths` when narrowing it. Remine to widen the original scope. Freshness checks compare the recorded revision and file content before a report can inform a draft or diff. Regenerate stale or unverified inputs.
 - `--impact` consumes `what-breaks/v1`. It proposes a note about the affected paths. `diff --impact` instead retrieves existing decisions for those paths.
 
 ## Check and onboard
@@ -33,4 +33,6 @@ A reviewed [guideline](../examples/guideline.json) can carry one rule scoped to 
 - `{"kind":"require_keyword","call":"client.charge","keyword":"idempotency_key"}` checks Python AST calls with that spelling. Dynamic keyword forwarding is skipped.
 - `{"kind":"replace_call","call":"client.charge","replacement":"client.charge_once"}` identifies the old dotted call in Python or likely text matches in JS and TS.
 
-Only active, unconflicted, ratified records are checked. Verify receiver aliases and deliberate exceptions manually. A prose-only decision needs human interpretation. Code checks inspect the matched files in full, so a mismatch may predate the diff.
+Only active, unconflicted, ratified records are checked. Python calls use unambiguous import paths where available. Verify dynamic receivers and deliberate exceptions manually. A prose-only decision needs human interpretation. Code checks inspect matched files in full, so a mismatch may predate the diff.
+
+`--limit` controls the summary. All matching rules are evaluated even if their decisions only appear under `also_related`. Findings carry the source and rationale. `check_status` distinguishes checked, partial, historical-only and no-applicable-checks results. Inspect warnings before interpreting an empty list. Keep JSON local because evidence can include decision bodies and file digests.

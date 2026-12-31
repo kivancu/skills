@@ -20,7 +20,7 @@ From a clone of this repository, with Python 3.10+ and Git, run one command. No 
 python3 examples/checkout.py
 ```
 
-The [demo](examples/checkout.py) builds a throwaway Git history, simulates a reviewed guideline, then changes one return value. The [combined review](examples/pull-request.md) links two separate findings to source lines.
+The [demo](examples/checkout.py) builds a throwaway Git history, simulates a reviewed guideline, then changes one return value. The demo refreshes reports after the edit. The [combined review](examples/pull-request.md) links two separate findings to source lines.
 
 - **Introduced by this change** — `receipt.py:4` indexes a table that has no `pending` key. A timeout can raise `KeyError`.
 - **Already present** — `mobile.py:2` still omits the idempotency key added in three other adapters. Decide whether that exception is intentional.
@@ -86,7 +86,7 @@ python3 skills/what-breaks/examples/demo.py
 python3 skills/what-breaks/scripts/impact.py scan --repo /path/to/repo --base HEAD --format pr
 ```
 
-A body-only edit can change a contract. Python syntax trees recover the enclosing producer and trace callers through imports, aliases and simple re-exports. The helper also flags enum, database and event edits. JavaScript and TypeScript matching is heuristic. See [limits and formats](skills/what-breaks/references/scan.md). Compare the [automatic draft](skills/what-breaks/examples/impact.md) with a [reviewed nine-area report](skills/what-breaks/examples/report.md).
+A body-only edit can change a contract. The review follows direct response indexing and simple assignments, separates missing-key risks from fallback reads and prioritizes a reachable test. It compares linked violations against the base where the caller is unambiguous. Python syntax trees recover the enclosing producer and trace callers through imports, aliases and simple re-exports. The helper also flags enum, database and event edits. JavaScript and TypeScript matching is heuristic. See [limits and formats](skills/what-breaks/references/scan.md). Compare the [automatic draft](skills/what-breaks/examples/impact.md) with a [reviewed nine-area report](skills/what-breaks/examples/report.md).
 
 ### Pattern Miner
 
@@ -97,7 +97,7 @@ python3 skills/pattern-miner/examples/demo.py --keyword
 python3 skills/pattern-miner/examples/demo.py --keyword --format semgrep
 ```
 
-Three fixes add `idempotency_key`. A fourth adapter still calls `client.charge` without it. Omit `--keyword` to try a method replacement. [Inspect all signals](skills/pattern-miner/references/signals.md) or [feed back exceptions and draft AGENTS.md, CLAUDE.md or Semgrep guidance](skills/pattern-miner/references/rules.md). Drafts go to stdout. Running Semgrep itself is optional.
+Three fixes add `idempotency_key`. A fourth adapter still calls `client.charge` without it. Omit `--keyword` to try a method replacement. The helper follows resolvable Python import aliases and keeps ambiguous receivers separate. Repeat your `--paths` and `--triage` options when drafting a rule. [Inspect all signals](skills/pattern-miner/references/signals.md) or [feed back exceptions and draft AGENTS.md, CLAUDE.md or Semgrep guidance](skills/pattern-miner/references/rules.md). Drafts go to stdout. Running Semgrep itself is optional.
 
 ### Team Memory
 
@@ -108,7 +108,7 @@ python3 skills/team-memory/examples/demo.py
 python3 skills/team-memory/scripts/memory.py suggest --repo /path/to/repo --commit HEAD
 ```
 
-The demo retrieves a payment decision, checks a missing keyword and prints an onboarding brief. In your project, `suggest` proposes a record from a commit, local PR export, pattern or impact report. `capture` previews it. Only a reviewed `--write` saves project Markdown under `docs/memory/`. Use `doctor` and `check` for stale scopes, conflicts and mismatches. [Record format](skills/team-memory/references/records.md) · [Workflows](skills/team-memory/references/workflows.md)
+The demo retrieves a payment decision, checks a missing keyword and prints an onboarding brief. In your project, `suggest` proposes a record from a commit, local PR export, pattern or impact report. `capture` previews it. Only a reviewed `--write` saves project Markdown under `docs/memory/`. Use `doctor` and `check` for stale scopes, conflicts and mismatches. The summary limit leaves rule coverage intact. An explicit `diff --head` retrieves historical decisions and skips code checks. [Record format](skills/team-memory/references/records.md) · [Workflows](skills/team-memory/references/workflows.md)
 
 ### Marketing Angles
 
@@ -139,64 +139,32 @@ To propose a new guideline, select an ID with a `rule` in `patterns.json`. Revie
 python3 skills/team-memory/scripts/memory.py suggest --repo "$repo" --patterns "$out/patterns.json" --candidate ID
 ```
 
-Each tool accepts explicitly supplied files only. Use reports from the same checkout and rerun them after changes. JSON may include internal paths, short contract labels and decision bodies. Review it before sharing. No command here posts a PR review, adopts a convention or changes global agent settings.
+Each tool accepts explicitly supplied files only. Reports carry the base, revision, scope and digests of evidence files. A changed file can invalidate a report even at the same commit. What Breaks omits stale or unverified context with a warning. Draft and prioritization commands reject those inputs. Regenerate affected reports in order after edits. These checks do not authenticate the report or discover every newly added caller. JSON may include internal paths, short contract labels and decision bodies. Review it before sharing. No command here posts a PR review, adopts a convention or changes global agent settings.
 
 ## pqc-audit
 
 > Are we ready for the post-quantum transition, and what do we fix first?
 
-Nine companies have publicly pledged to move to post-quantum cryptography: Amazon, Anthropic, Apple, Cloudflare, Google, Meta, Microsoft, OpenAI and Oracle ([joint statement, 2026-12-02](https://www.anthropic.com/news/joint-statement-post-quantum-cryptography)). From **2027-03-15**, Chrome stops trusting certificate chains that contain an ECDSA P-256 CA key. NIST IR 8547 deprecates RSA and ECC after 2030 and disallows them after 2035. Most of what a typical service needs is mundane but easy to get wrong:
+Use the [audit guide](skills/pqc-audit/SKILL.md) to keep three decisions separate.
 
-- a TLS stack that negotiates hybrid ML-KEM
-- a certificate chain without a P-256 CA
-- an edge that doesn't pin classical curves
-- the crypto hygiene problems an audit finds along the way
+1. **Inventory and measure.** Collect local evidence first. For a local-only request, leave runtime and endpoint behavior unmeasured. Report the reason for each gap and stop.
+2. **Plan after approval.** Recheck old findings, identify owners, prioritize immediate exposures and document rollout, rollback and verification. Check [dated references](skills/pqc-audit/references/timeline.md) before applying a deadline. Distinguish public trust from private PKI.
+3. **Implement approved items.** Run the relevant tests and repeat the original measurement. Leave credential rotation to the owner.
 
-`pqc-audit` makes an agent do this methodically.
+Run a local scan with Python 3.8+ and the standard library.
 
-**Three phases, each ending in a stop for your approval:**
-
-1. **Inventory and measure** (read-only). Runs a static scan with `file:line` evidence, then measures behavior directly:
-   - live TLS probes of your hosts: negotiated group, hybrid-PQ acceptance, the key type of every certificate in the chain
-   - the key exchange each runtime image actually negotiates
-   - datastore TLS enforcement
-   - SSH key exchange
-
-   The output is a findings table with a risk class, deadline and priority for each item, plus what was clean and what could not be measured.
-2. **Plan** (read-only). Orders the work:
-   - exploitable-now issues first: disabled certificate verification, plaintext tokens, live credentials in sample files
-   - then dated deadlines and harvest-now-decrypt-later exposure
-   - then crypto agility
-
-   Each item comes with a rollout, a rollback and a "done" proof.
-3. **Implement.** One PR per approved item. Each fix is proven by re-running the measurement that found the problem.
-
-**Bundled tools** (Python 3.8+, standard library only):
-
-| Script | Purpose |
-|---|---|
-| `scripts/scan_repo.py` | Static leads across languages and config. It covers disabled TLS verification, pinned curve lists that block hybrid PQ, datastore links without TLS, base images, bundled TLS stacks, weak primitives, plaintext secret columns, real-looking credentials in sample files (values masked) and quantum-vulnerable signatures. It handles a 30k-file repo in about a minute. |
-| `scripts/tls_probe.py` | For each host: TLS version, negotiated group, whether it accepts `X25519MLKEM768`, and the key type of every certificate including the trust-store root. Flags `ca-key-ec-p256`, `no-hybrid-pq` and more. Needs an OpenSSL 3.5+ CLI. |
-| `scripts/outbound_kex.py` | Run it inside a runtime image to see the key exchange that image's Python actually negotiates. |
-
-Example probe output:
-
-```text
-| target                 | protocol | negotiated group | hybrid PQ accepted | chain (leaf → root)                      | flags                       |
-| www.cloudflare.com:443 | TLSv1.3  | X25519MLKEM768   | yes                | EC P-256 → EC P-256 (CA) → EC P-384 (CA) | ca-key-ec-p256              |
-| github.com:443         | TLSv1.3  | X25519           | no                 | EC P-256 → EC P-256 (CA) → EC P-384 (CA) | ca-key-ec-p256, no-hybrid-pq |
+```bash
+python3 skills/pqc-audit/scripts/scan_repo.py /path/to/repo --json
 ```
 
-**Safety by design:**
-- Phases A and B never change anything.
-- It probes only hosts the project owns, with a few handshakes each.
-- It never prints secret values.
-- It asks before it touches production or a secret store.
-- It never rotates credentials or changes DNS, CDN or certificates without an explicit yes.
+The scanner returns locations, rule descriptions and sample setting names. It omits source lines and skips its own project-local package. Confirm leads without exposing values. The [measurement guide](skills/pqc-audit/references/measurement.md) covers authorized live checks.
 
-**Facts are dated.** Every date and version in `references/` was checked against a primary source as of 2026-12-12, with the source linked. The skill tells the agent to re-verify a date before writing it into a deliverable.
+| Helper | Interpretation |
+|---|---|
+| `scripts/tls_probe.py` | Requires OpenSSL 3.5+. Reports the default negotiation and the separate hybrid-only offer. A timeout leaves that attempt unknown and preserves any prior positive observation. Check the actual trust root before applying a CA policy. |
+| `scripts/outbound_kex.py --host HOST` | Use the application's interpreter and an authorized host. Missing group information stays unmeasured. A public comparison needs separate approval and `--cloudflare-trace`. |
 
-**Try it:** open a repository in your agent and say *"Are we ready for post-quantum crypto?"*
+For an existing assessment, try “Turn the findings in `pqc-findings.md` into a prioritized remediation plan with verification steps. Leave the code unchanged.”
 
 ## Test the standalone packages
 
@@ -205,6 +173,8 @@ Run the offline checks from the repository root with Python 3.10+ and Git. They 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+See the [client evaluation guide](evals/README.md) for isolated natural, explicit, negative and no-skill trials. The Claude Phase A and B cases stay outside the installed package.
 
 ## Repository layout
 
@@ -216,8 +186,9 @@ skills/<name>/scripts/            optional local tools
 skills/<name>/examples/           sample inputs and runnable demos
 examples/                         optional combined review and real project results
 tests/                            offline unit tests and local Git replay
+evals/                            disposable client fixtures and routing checks
+evals/pqc-audit/                  Claude plugin cases for activation, audit and planning
 evals/marketing-angles/           optional model comparison and recorded results
-skills/<name>/evals/              test cases (claude plugin eval layout); not part of the installed skill
 ```
 
 To add another skill, follow these steps.

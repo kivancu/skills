@@ -13,6 +13,7 @@ from pathlib import Path
 # Also support python -I, which omits the script directory from sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evolution import PREFERENCE, Current, History, draft  # noqa: E402
+from provenance import snapshot, verify  # noqa: E402
 from patterns import (  # noqa: E402
     HISTORY,
     OPTIONAL,
@@ -202,11 +203,12 @@ def history(root, args, stats):
     return learned.candidates(args.min_fixes, occurrences)
 
 
-def connect(results, args):
+def connect(results, args, root):
+    base = None
     if args.impact:
         report = json.loads(args.impact.read_text(encoding="utf-8"))
-        if not isinstance(report, dict) or report.get("schema") != "what-breaks/v1":
-            raise ValueError("expected what-breaks/v1")
+        verify(root, report, "what-breaks/v1")
+        base = report["provenance"].get("base")
         files = set(report["changed"]) | {e["file"] for e in report["impact"]["edges"]}
         if not files:
             files.update(lead["locator"].rsplit(":", 1)[0] for lead in report["leads"])
@@ -217,8 +219,7 @@ def connect(results, args):
             )
     if args.memory:
         report = json.loads(args.memory.read_text(encoding="utf-8"))
-        if not isinstance(report, dict) or report.get("schema") != "team-memory/v1":
-            raise ValueError("expected team-memory/v1")
+        verify(root, report, "team-memory/v1")
         for item in results:
             item["recorded_in"] = [
                 e["id"]
@@ -229,6 +230,7 @@ def connect(results, args):
                     for flag in e["flags"]
                 )
             ]
+    return base
 
 
 def analyze(args):
@@ -242,6 +244,18 @@ def analyze(args):
             or not (root / path).resolve().is_relative_to(root)
         ):
             raise ValueError("paths must be relative to the repository")
+        if re.search(r"[?*\[\]\n\r]", str(path)):
+            raise ValueError("use literal paths for rule scope")
+    scope = (
+        sorted(
+            {
+                p.as_posix() if (root / p).is_file() else p.as_posix() + "/**"
+                for p in args.paths
+            }
+        )
+        if Path(".") not in args.paths
+        else []
+    )
     enabled = set(args.only.split(",") if args.only else (*STATIC, HISTORY, PREFERENCE))
     if args.forbid:
         enabled.add("module_dependency")
@@ -318,6 +332,9 @@ def analyze(args):
                     isinstance(f, str)
                     and f
                     and not Path(f).is_absolute()
+                    and Path(f).as_posix() == f
+                    and f != "."
+                    and "\\" not in f
                     and ".." not in Path(f).parts
                     and not re.search(r"[?*\[\]\n\r]", f)
                     for f in ignored
@@ -325,6 +342,7 @@ def analyze(args):
             ):
                 raise ValueError("invalid triage decision or ignore_files")
     for item in results:
+        item["paths"] = scope
         state = decisions.get(item["id"], "review")
         if isinstance(state, dict):
             if "remaining" in item:
@@ -334,12 +352,18 @@ def analyze(args):
                 ]
                 item["ignored"] = len(sites) - len(item["remaining"])
                 item["ignore_files"] = state.get("ignore_files", [])
+                if "unresolved" in item:
+                    item["unresolved"] = [
+                        e
+                        for e in item["unresolved"]
+                        if e["file"] not in item["ignore_files"]
+                    ]
             state = state["decision"]
         item["decision"] = state
         if "remaining" in item:
             item["remaining_count"] = len(item["remaining"])
             item["remaining"] = item["remaining"][:100]
-    connect(results, args)
+    base = connect(results, args, root)
     results.sort(
         key=lambda c: (
             not c.get("overlap"),
@@ -351,10 +375,25 @@ def analyze(args):
     stats["rejected"] = sum(c["decision"] == "reject" for c in results)
     visible = [c for c in results if c["decision"] != "reject"]
     stats["omitted_candidates"] = max(0, len(visible) - args.limit)
+    shown = visible[: args.limit]
+    files = {
+        e["file"]
+        for item in shown
+        for key in ("evidence", "remaining", "unresolved")
+        for e in item.get(key, [])
+        if "file" in e
+    }
     return {
         "schema": "pattern-miner/v1",
+        "provenance": snapshot(
+            root,
+            files,
+            dict(paths=scope or ["**"], signals=sorted(enabled), since=args.since),
+            base,
+            no_git=args.no_git,
+        ),
         "coverage": stats,
-        "candidates": visible[: args.limit],
+        "candidates": shown,
     }
 
 
@@ -396,6 +435,14 @@ def markdown(result):
                 print(f"- `{ev['file']}:{ev['line']}`")
         if hit.get("overlap"):
             print("Changed or impacted files ·", ", ".join(hit["overlap"]))
+        for site in hit.get("unresolved", [])[:5]:
+            print(
+                f"- Confirm receiver before applying · `{site['file']}:{site['line']}`"
+            )
+        if hit.get("paths"):
+            print("Scope ·", ", ".join(hit["paths"]))
+        if hit.get("ignore_files"):
+            print("Exceptions ·", ", ".join(hit["ignore_files"]))
         if hit.get("recorded_in"):
             print("Recorded in ·", ", ".join(hit["recorded_in"]))
         print("\n" + hit["review"])

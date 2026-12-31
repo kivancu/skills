@@ -2,7 +2,7 @@
 
 **Producers** 1 · **Caller locations** 2 · **Test files to review** 1
 
-- **Check** `receipt.py:10`. Verify the mapping has a key for `pending`.
+- **Introduced risk** · `checkout.py:capture_status` (line 2) → `receipt.py:6` may raise `KeyError` on `pending`. Follow `receipt.py:receipt_message` → `receipt.py:checkout_receipt`.
 - response · `checkout.py:2` (current) · removed failed · added pending
 
 ### Callers

@@ -2,7 +2,7 @@
 
 Use `--format json` to obtain `pattern-miner/v1`. Each candidate has a stable ID, evidence, review state and score. For a recognized transformation, `rule` gives the call and required keyword or replacement. `remaining` lists up to 100 matching current locations, `remaining_count` counts all after exceptions. A simple removal can have remaining locations without a safe replacement rule.
 
-Review the evidence before drafting. Use one ID from your own scan. The helper prints proposals to stdout and never modifies agent settings.
+Review the evidence before drafting. Use one ID from your own scan. Repeat the same `--paths`, time window and `--triage` for the draft. JSON and text carry the scope and exact reviewed exceptions. Semgrep includes project-root path filters for scoped rules. The helper prints proposals to stdout and never modifies agent settings.
 
 ```bash
 python3 scripts/mine.py --repo /path/to/repo --candidate ID --format agents
@@ -31,3 +31,5 @@ Supply `--triage decisions.json`. Example IDs are illustrative. Use `accept`, `d
 `--impact` accepts a `what-breaks/v1` scan and ranks candidates whose evidence or remaining sites intersect the touched files first. `--memory` accepts a `team-memory/v1` check or recall and shows active records with the same pattern ID. Omitted inputs are optional. Use files from the same repository and revision. Matching IDs and paths do not prove identity across projects.
 
 A reviewed candidate can become input to a separate team's decision process. Save the JSON report, select one ID, and keep its rationale and exceptions alongside the final decision.
+
+Each report includes the revision, scope and file content digests. Refresh the impact and memory inputs after related edits, even when HEAD is unchanged. Old inputs without freshness evidence must be regenerated.

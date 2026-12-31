@@ -24,6 +24,7 @@ from awareness import (  # noqa: E402
     source_files,
 )
 from awareness import inspect as audit_entries
+from provenance import snapshot, store_digest  # noqa: E402
 from records import (  # noqa: E402
     STORE,
     check,
@@ -90,6 +91,10 @@ def select(
         hits = set()
         matched_paths[key] = []
         for p in paths:
+            if p in e.get("exclude_paths", []) or any(
+                prev in e.get("exclude_paths", []) for prev in renames.get(p, ())
+            ):
+                continue
             match = {
                 g
                 for g in e["paths"]
@@ -140,25 +145,28 @@ def select(
             queue.append(peer)
             reasons.setdefault(peer, ["conflict"])
     results = []
+    applicable = []
     for key in [*ordered, *sorted(chosen - set(ordered))]:
-        if key not in chosen:
-            continue
         e = items[key]
         tags = flags(e, active.get(key, set()))
         if key in replaced:
             tags.append("superseded by " + replaced[key])
         if e["status"] == "archived":
             tags.append("archived")
-        results.append(
-            {
-                **e,
-                "file": (STORE / location(e)).as_posix(),
-                "flags": tags,
-                "matched_paths": matched_paths.get(key, []),
-                "matched": reasons[key],
-            }
-        )
-    return {"entries": results, "also_related": [k for k in ordered if k not in chosen]}
+        row = {
+            **e,
+            "file": (STORE / location(e)).as_posix(),
+            "flags": tags,
+            "matched_paths": matched_paths.get(key, []),
+            "matched": reasons[key],
+        }
+        applicable.append(row)
+        if key in chosen:
+            results.append(row)
+    return {
+        "entries": results,
+        "also_related": [k for k in ordered if k not in chosen],
+    }, applicable
 
 
 def evaluate(items, root, args):
@@ -166,22 +174,25 @@ def evaluate(items, root, args):
     inventory = args.command in ("check", "doctor")
     paths = source_files(root) if inventory else args.paths
     renames = aliases(root, args.rename_depth, getattr(args, "head", None))
+    base = None
     if diff:
         check(
             not (paths and args.impact)
             and (not (paths or args.impact) or (not args.base and not args.head)),
             "choose explicit files or Git revisions",
         )
-        paths = (
-            impact_paths(artifact(args.impact, "what-breaks/v1"))
-            if args.impact
-            else paths or changes(root, args.base or "HEAD", args.head)
-        )
+        if args.impact:
+            report = artifact(root, args.impact, "what-breaks/v1")
+            paths = impact_paths(report)
+            base = report["provenance"].get("base")
+        elif not paths:
+            base = commit(root, args.base or "HEAD")
+            paths = changes(root, base, args.head)
     check(
         all(not Path(p).is_absolute() and ".." not in Path(p).parts for p in paths),
         "use repository-relative paths",
     )
-    result = select(
+    result, applicable = select(
         items,
         paths,
         args.topics,
@@ -193,8 +204,22 @@ def evaluate(items, root, args):
         inventory,
     )
     result["schema"] = "team-memory/v1"
+    evidence = {e["file"] for e in applicable}
+    evidence.update(p for e in applicable for p in e["matched_paths"])
+    if getattr(args, "json", False):
+        scope = dict(
+            mode=args.command,
+            paths=paths if not inventory else ["**"],
+            topics=args.topics,
+            teams=args.teams,
+        )
+        if diff and args.head:
+            scope["historical_head"] = commit(root, args.head)
+        result["provenance"] = snapshot(root, evidence, scope, base)
+        result["provenance"]["store"] = store_digest(root)
     if diff and args.head:
         result.update(
+            check_status="historical-only",
             checks=[],
             warnings=["Historical diff. Code checks require the matching checkout."],
         )
@@ -202,7 +227,7 @@ def evaluate(items, root, args):
         result.update(
             audit_entries(
                 root,
-                result["entries"],
+                applicable,
                 paths,
                 renames,
                 matches,
@@ -232,12 +257,16 @@ def recall(items, root, args):
         print("No decisions matched the requested scope.")
     if result["also_related"]:
         print("Also related ·", ", ".join(result["also_related"]))
+    if args.command in ("diff", "check"):
+        print("Code checks ·", result["check_status"])
     for note in result["warnings"]:
         print("Review ·", note)
     for finding in result["checks"]:
         print(
             f"Check · {finding['id']} · {finding['file']}:{finding['line']} · {finding['reason']}"
         )
+        if finding["id"] in result["also_related"]:
+            print(f"Why · {finding['rationale']} · {finding['source']}")
     if args.strict and (result["checks"] or result["warnings"]):
         raise SystemExit(1)
 

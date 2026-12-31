@@ -1,6 +1,6 @@
 ---
 name: pattern-miner
-description: Find repeated bug fixes, argument changes, outliers and test gaps in local code and Git history. Use to find the callers a fix missed, learn conventions and draft AGENTS.md, CLAUDE.md or Semgrep guidance.
+description: Use when a fix was applied in several places and the user asks where else the bug remains. Trace repeated Git changes to missed callers, check counterexamples and draft scoped AGENTS.md, CLAUDE.md or Semgrep guidance. Skip single-diff impact reviews.
 license: MIT
 ---
 
@@ -23,8 +23,8 @@ The default examines up to 500 non-merge commits within two years and the curren
 ## Verify and hand off
 
 1. For each strong candidate compare two independent changes and one counterexample. Use `git show --no-ext-diff --no-textconv COMMIT -- path`. Confirm the parent line, replacement, actual receiver and intended default. Distinguish API migrations, optional kwargs, style choices and real failures.
-2. Investigate the remaining sites. Report file and line, evidence count, uncertainty and a focused test. A frequency score cannot establish a defect.
-3. Offer a draft only for a justified invariant. Use the [feedback and rule workflow](references/rules.md) for `--candidate`, `--triage`, `--format agents`, `--format claude` or `--format semgrep`. Preserve approved exceptions. Never auto-apply a draft or create a ticket without a request.
+2. Show a before/after fix with commit evidence, the next missed caller with a focused test, and an intentional exception or a counterexample you ruled out. If no example qualifies, say what is missing. Verify unresolved bindings and spelling-only matches before treating them as the same API.
+3. Offer a draft only for a justified invariant. Carry the original `--paths` and `--triage` into every export. Use the [feedback and rule workflow](references/rules.md) for `--candidate`, `--format agents`, `--format claude` or `--format semgrep`. Preserve approved exceptions. Never auto-apply a draft or create a ticket without a request.
 
 ## Try it
 

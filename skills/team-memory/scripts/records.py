@@ -14,6 +14,7 @@ SECRET = re.compile(
     r"""|(?i:\b(?:password|passwd|api[_-]?key|access[_-]?token|secret|client[_-]?secret)["']?\s*[:=]\s*["']?[^\s"',}]{4,})"""
 )
 FIELDS = {
+    "exclude_paths",
     "pattern_id",
     "rule",
     "id",
@@ -106,6 +107,7 @@ def normalize(raw):
         "topics",
         "teams",
         "ratified_by",
+        "exclude_paths",
         "paths",
         "conflicts_with",
         "depends_on",
@@ -115,10 +117,15 @@ def normalize(raw):
             isinstance(values, list) and all(text_ok(v) for v in values), f"invalid {k}"
         )
         check(len(values) == len(set(values)), f"duplicate {k} item")
-        if k != "paths":
+        if k not in {"paths", "exclude_paths"}:
             check(all(ID.fullmatch(v) for v in values), f"invalid {k} slug")
     check(data.get("topics"), "specify at least one topic")
-    for p in data["paths"]:
+    for p in data.get("exclude_paths", []):
+        check(
+            Path(p).as_posix() == p and p != "." and not re.search(r"[*?\[\]]", p),
+            "exclude_paths must name exact files",
+        )
+    for p in data["paths"] + data.get("exclude_paths", []):
         check(
             not p.startswith("/") and "\\" not in p and ".." not in p.split("/"),
             "use repo-relative paths",
@@ -146,7 +153,8 @@ def normalize(raw):
             "unknown rule kind",
         )
         field = "keyword" if rule["kind"] == "require_keyword" else "replacement"
-        check(set(rule) == {"kind", "call", field}, "invalid rule fields")
+        check(set(rule) - {"binding"} == {"kind", "call", field}, "invalid rule fields")
+        check(rule.get("binding", "import") == "import", "unknown binding")
         for k in ("call", field):
             name = rule[k]
             check(

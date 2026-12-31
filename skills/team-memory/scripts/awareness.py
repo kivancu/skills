@@ -10,6 +10,8 @@ from datetime import date
 from pathlib import Path
 
 from records import check, graph, normalize, pending, unique
+from provenance import verify
+from receivers import dotted, receivers
 
 
 def git(root, *args):
@@ -104,10 +106,9 @@ def source_files(root):
     return sorted(result)
 
 
-def artifact(path, schema):
+def artifact(root, path, schema):
     data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
-    check(isinstance(data, dict) and data.get("schema") == schema, "expected " + schema)
-    return data
+    return verify(root, data, schema)
 
 
 def impact_paths(report):
@@ -132,7 +133,7 @@ def draft(root, args):
     kind = "decision"
     extra = {}
     if args.patterns:
-        candidates = artifact(args.patterns, "pattern-miner/v1")["candidates"]
+        candidates = artifact(root, args.patterns, "pattern-miner/v1")["candidates"]
         hits = [
             c
             for c in candidates
@@ -142,15 +143,29 @@ def draft(root, args):
         ]
         check(len(hits) == 1, "select one reviewable pattern with --candidate ID")
         item = hits[0]
-        rule = item["rule"]
+        rule = dict(item["rule"])
+        if item.get("receiver") == "import":
+            rule["binding"] = "import"
         kind = "guideline"
         extra = dict(rule=rule, pattern_id=item["id"])
         title = item["title"]
         source = "Pattern Miner " + item["id"]
         locations = item["evidence"] + item.get("remaining", [])
-        paths = sorted(
+        paths = item.get("paths") or sorted(
             {e["file"] for e in locations} - set(item.get("ignore_files", []))
         )
+        if item.get("ignore_files"):
+            extra["exclude_paths"] = item["ignore_files"]
+        if item.get("paths") and args.paths:
+            for path in args.paths:
+                check(
+                    any(
+                        path == scope
+                        or (scope.endswith("/**") and path.startswith(scope[:-2]))
+                        for scope in paths
+                    ),
+                    "cannot expand the mined scope. Rerun pattern-miner for those paths.",
+                )
         traces = ", ".join(
             (e["commit"][:10] + "^:" if e.get("commit") else "")
             + e["file"]
@@ -165,7 +180,7 @@ def draft(root, args):
         )
         detail = f"{guidance} Evidence at {traces}. Confirm the intended invariant and exceptions with the team."
     elif args.impact:
-        report = artifact(args.impact, "what-breaks/v1")
+        report = artifact(root, args.impact, "what-breaks/v1")
         paths = impact_paths(report)
         check(paths, "no impacted paths")
         title = "Review impact on " + paths[0]
@@ -238,19 +253,14 @@ def draft(root, args):
     )
 
 
-def call_name(node):
-    parts = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    return ".".join([node.id, *reversed(parts)]) if isinstance(node, ast.Name) else ""
-
-
 def conflicts(path, text, rule):
     name = rule["call"]
     if path.endswith(".py"):
-        for node in ast.walk(ast.parse(text)):
-            if not isinstance(node, ast.Call) or call_name(node.func) != name:
+        for node, (actual, bound) in receivers(ast.parse(text), path).items():
+            if rule.get("binding") == "import":
+                if not bound or actual != name:
+                    continue
+            elif name not in (actual, dotted(node.func)):
                 continue
             keys = {kw.arg for kw in node.keywords}
             if rule["kind"] == "require_keyword":
@@ -261,7 +271,7 @@ def conflicts(path, text, rule):
                     )
             else:
                 yield node.lineno, "review " + name + " against " + rule["replacement"]
-    elif rule["kind"] == "replace_call":
+    elif rule["kind"] == "replace_call" and not rule.get("binding"):
         for no, line in enumerate(text.splitlines(), 1):
             if not line.lstrip().startswith(("//", "/*", "*")) and re.search(
                 r"(?<![\w.])" + re.escape(name) + r"\s*\(", line
@@ -275,6 +285,8 @@ def conflicts(path, text, rule):
 def inspect(root, entries, paths, renames, matches, stale_days, inventory=False):
     warnings = []
     findings = []
+    checked = 0
+    skipped = 0
     for entry in entries:
         key = entry["id"]
         patterns = entry["paths"]
@@ -313,6 +325,10 @@ def inspect(root, entries, paths, renames, matches, stale_days, inventory=False)
                 ".cjs",
             }:
                 continue
+            if (
+                rule["kind"] == "require_keyword" or rule.get("binding")
+            ) and not path.endswith(".py"):
+                continue
             file = root / path
             try:
                 if (
@@ -323,13 +339,27 @@ def inspect(root, entries, paths, renames, matches, stale_days, inventory=False)
                     or file.stat().st_size > 512_000
                 ):
                     warnings.append(key + " · not checked " + path)
+                    skipped += 1
                     continue
                 text = file.read_text(encoding="utf-8")
                 for line, reason in conflicts(path, text, rule):
-                    findings.append(dict(id=key, file=path, line=line, reason=reason))
+                    findings.append(
+                        dict(
+                            id=key,
+                            file=path,
+                            line=line,
+                            reason=reason,
+                            source=entry["source"],
+                            rationale=entry["body"],
+                            rule=rule,
+                        )
+                    )
+                checked += 1
             except (OSError, ValueError, SyntaxError, RecursionError):
                 warnings.append(key + " · not checked " + path)
-    return dict(checks=findings, warnings=sorted(set(warnings)))
+                skipped += 1
+    status = "partial" if skipped else "checked" if checked else "no-applicable-checks"
+    return dict(checks=findings, check_status=status, warnings=sorted(set(warnings)))
 
 
 def onboard(items, limit):

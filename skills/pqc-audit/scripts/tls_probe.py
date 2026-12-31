@@ -80,7 +80,7 @@ def parse_handshake(out: str) -> dict:
         return {"ok": False, "error": "timeout"}
     proto = re.search(r"^\s*Protocol\s*:\s*(\S+)", out, re.M)
     proto = proto.group(1) if proto else None
-    ok = bool(proto) and proto != "(NONE)" and "Cipher is (NONE)" not in out
+    ok = bool(proto) and proto != "(NONE)" and not re.search(r"Cipher\s+(?:is|:)\s+(?:\(NONE\)|0000)", out)
     group = re.search(r"Negotiated TLS1\.3 group:\s*(\S+)", out)
     if group:
         group = group.group(1)
@@ -94,8 +94,8 @@ def parse_handshake(out: str) -> dict:
     if not ok:
         err = re.search(r"(Connection refused|Connection timed out|No route to host|"
                         r"handshake failure|alert [a-z ]+|unknown protocol|wrong version number|"
-                        r"errno=\d+)", out)
-        res["error"] = err.group(1) if err else "handshake failed"
+                        r"errno=\d+)", out, re.I)
+        res["error"] = err.group(1).strip().lower() if err else "handshake failed"
     return res
 
 
@@ -160,8 +160,12 @@ def flags_for(r: dict) -> list[str]:
         return ["no-handshake"]
     if r["default"].get("protocol") != "TLSv1.3":
         f.append("not-tls1.3")
-    if not r.get("hybrid_pq"):
+    if r.get("hybrid_pq") is False:
         f.append("no-hybrid-pq")
+    elif r.get("hybrid_pq") is None:
+        f.append("hybrid-unmeasured")
+    elif r.get("hybrid_only", {}).get("status") == "rejected":
+        f.append("inconsistent-handshakes")
     if r["default"].get("verify") not in (None, "ok"):
         f.append("chain-does-not-verify")
     for i, c in enumerate(r["chain"]):
@@ -175,9 +179,26 @@ def flags_for(r: dict) -> list[str]:
     return sorted(set(f))
 
 
+def hybrid_result(default: dict, forced: dict) -> tuple[bool | None, dict]:
+    """Keep positive observations even when a second connection fails."""
+    group = (default.get("group") or "").upper()
+    seen = group in {HYBRID_GROUP, "SECP256R1MLKEM768", "SECP384R1MLKEM1024"}
+    if forced["ok"] and (forced.get("group") or "").upper() == HYBRID_GROUP:
+        return True, {"status": "accepted"}
+    # A TLS alert is evidence about this offer, not a permanent server property.
+    # Refusals, transport errors and missing parser fields are inconclusive.
+    reason = forced.get("error", "requested group not observed")
+    if not forced["ok"] and reason == "alert handshake failure":
+        classical = group in {"X25519", "X448", "SECP256R1", "PRIME256V1", "SECP384R1", "SECP521R1", "P-256", "P-384", "P-521"}
+        rejected = default.get("protocol") == "TLSv1.3" and classical
+        return (True if seen else False if rejected else None), {"status": "rejected", "reason": reason}
+    return (True if seen else None), {"status": "unknown", "reason": reason}
+
+
 def probe(exe: str, raw: str, starttls: str | None, timeout: float) -> dict:
     host, port = parse_target(raw)
-    r: dict = {"target": f"{host}:{port}", "resolves": True}
+    r: dict = {"target": f"{host}:{port}", "resolves": True, "hybrid_pq": None,
+               "hybrid_only": {"status": "not attempted"}}
     try:
         socket.getaddrinfo(host, port)
     except socket.gaierror:
@@ -191,7 +212,7 @@ def probe(exe: str, raw: str, starttls: str | None, timeout: float) -> dict:
     r["chain"] = [describe_cert(exe, p) for p in pems]
     if r["default"]["ok"]:
         only_pq = parse_handshake(s_client(exe, host, port, st + ["-groups", HYBRID_GROUP], timeout))
-        r["hybrid_pq"] = bool(only_pq["ok"] and only_pq.get("group") == HYBRID_GROUP)
+        r["hybrid_pq"], r["hybrid_only"] = hybrid_result(r["default"], only_pq)
         if not starttls:
             full = verified_chain_pems(host, port, timeout)
             if full and len(full) > len(pems):
@@ -203,16 +224,18 @@ def probe(exe: str, raw: str, starttls: str | None, timeout: float) -> dict:
 
 
 def to_markdown(results: list[dict]) -> str:
-    lines = ["| target | protocol | negotiated group | hybrid PQ accepted | chain (leaf → root) | flags |",
-             "|---|---|---|---|---|---|"]
+    lines = ["| target | protocol | negotiated group | hybrid PQ observed | hybrid-only offer | chain (leaf → root) | flags |",
+             "|---|---|---|---|---|---|---|"]
     for r in results:
         d = r.get("default", {})
         chain = " → ".join(
             f"{c['key']}{' (CA)' if c['ca'] else ''}{' [trust store]' if c.get('from_trust_store') else ''}"
             for c in r.get("chain", []))
-        lines.append("| {} | {} | {} | {} | {} | {} |".format(
+        attempt = r["hybrid_only"]
+        detail = attempt["status"] + (" (" + attempt["reason"] + ")" if "reason" in attempt else "")
+        lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(
             r["target"], d.get("protocol") or d.get("error") or "-", d.get("group") or "-",
-            {True: "yes", False: "no"}.get(r.get("hybrid_pq"), "-"), chain or "-",
+            {True: "yes", False: "no"}.get(r.get("hybrid_pq"), "unknown"), detail, chain or "-",
             ", ".join(r["flags"]) or "none"))
     lines.append("")
     for r in results:

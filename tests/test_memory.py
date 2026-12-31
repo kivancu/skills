@@ -41,6 +41,42 @@ class Memory(Sandbox):
         self.assertIn(self.example["risk"], demo.stdout)
         self.assertEqual(list(self.repo.iterdir()), [])
 
+    def test_short_summary_does_not_skip_rules_or_lose_evidence(self):
+        self.git("init", "-q")
+        rel = "src/payments/order.py"
+        self.write(rel, "client.charge(order,key=order.id)\n")
+        for i in range(5):
+            self.save(dict(self.record, id=f"note-{i}"))
+        self.save(
+            dict(
+                self.record,
+                id="retry-key",
+                kind="guideline",
+                rule=dict(kind="require_keyword", call="client.charge", keyword="key"),
+            )
+        )
+        base = self.commit("record decisions")
+        self.write(rel, "client.charge(order)\n")
+        for limit in ("1", "5", "6"):
+            data = json.loads(
+                self.call(
+                    "diff", "--strict", "--limit", limit, "--json", fail=True
+                ).stdout
+            )
+            self.assertEqual([c["id"] for c in data["checks"]], ["retry-key"])
+            check = data["checks"][0]
+            self.assertEqual(
+                (check["source"], check["rationale"]), ("ADR 12", self.record["body"])
+            )
+            self.assertEqual(len(data["entries"]), int(limit))
+        self.commit("change")
+        history = json.loads(
+            self.call("diff", "--base", base, "--head", "HEAD", "--json").stdout
+        )
+        self.assertEqual(history["check_status"], "historical-only")
+        self.assertFalse(history["checks"])
+        self.assertFalse(self.git("status", "--porcelain"))
+
     def test_empty_store_survives_a_fresh_checkout(self):
         self.git("init", "-q")
         self.call("init", "--write")

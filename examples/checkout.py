@@ -111,6 +111,21 @@ def main():
         memory = save(
             "decisions.json", script(MEMORY, "diff", "--impact", impact, "--json")
         )
+        # The earlier report established the rationale. Recheck the current callers.
+        patterns = save(
+            "current-patterns.json",
+            script(
+                MINER,
+                "--only",
+                "fix_commit_pattern",
+                "--impact",
+                impact,
+                "--memory",
+                memory,
+                "--format",
+                "json",
+            ),
+        )
         print(
             script(
                 IMPACT,

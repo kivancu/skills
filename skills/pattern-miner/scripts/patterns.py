@@ -8,6 +8,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from receivers import receivers
+
 STATIC = (
     "repeated_call_chain",
     "silent_exception",
@@ -37,16 +39,6 @@ def useful(name):
         and name not in IGNORE
         and not name.startswith(("logging.", "logger.", "console."))
     )
-
-
-def dotted(node):
-    parts = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    if isinstance(node, ast.Name):
-        return ".".join([node.id, *reversed(parts)])
-    return ""
 
 
 def candidate(miner, key, title, evidence, *, hint, count=None):
@@ -122,12 +114,13 @@ class Patterns:
             self.gaps.append({"file": rel})
         if path.suffix == ".py":
             tree = ast.parse(text)
+            names_by_call = receivers(tree, rel)
             parents = {
                 child: n for n in ast.walk(tree) for child in ast.iter_child_nodes(n)
             }
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):
-                    name = dotted(n.func)
+                    name, _ = names_by_call[n]
                     if useful(name):
                         self.calls[name].append(
                             at(n.lineno, guarded=protected(n, parents))
@@ -142,7 +135,7 @@ class Patterns:
                 elif isinstance(n, ast.If) and "forgotten_branch" in self.enabled:
                     key = ast.dump(n.test)
                     names = {
-                        dotted(c.func)
+                        names_by_call[c][0]
                         for s in n.body
                         for c in ast.walk(s)
                         if isinstance(c, ast.Call)

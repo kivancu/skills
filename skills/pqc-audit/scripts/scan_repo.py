@@ -10,11 +10,11 @@ Finds, with file:line evidence:
   weak-crypto        broken or weak primitives used where security may depend on them
   at-rest-crypto     where data is encrypted at rest (inventory: algorithm, key handling)
   secret-storage     fields/columns that look like they hold tokens or secrets (check: encrypted?)
-  sample-secret      real-looking credentials in example/fixture/test files (value is masked)
+  sample-secret      real-looking credentials in example/fixture/test files (value omitted)
   pq-vulnerable-sig  signature/key algorithms that a quantum computer breaks (inventory only)
 
-Every hit is a LEAD, not a finding: open the line and confirm before reporting it.
-Values that look like secrets are never printed, only their location and key name.
+Confirm every lead without displaying suspect source lines.
+Only locations, rule descriptions and sample setting names are printed. No source lines.
 
 Scans git-tracked files when run inside a git work tree (falls back to a directory walk),
 skips vendored/generated directories, binaries and files over 2 MB. Stdlib only.
@@ -28,6 +28,7 @@ import argparse
 import bisect
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -159,7 +160,6 @@ KNOWN_SECRET = re.compile(
     r"(AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|sk_live_[0-9a-zA-Z]{16,}|rk_live_[0-9a-zA-Z]{16,}|xox[abprs]-[0-9A-Za-z-]{10,}|"
     r"gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{30,}|AIza[0-9A-Za-z_-]{35}|glpat-[0-9A-Za-z_-]{20}|"
     r"sk-(proj-|ant-)?[0-9A-Za-z_-]{32,}|-----BEGIN (RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----)")
-URL_USERINFO = re.compile(r"(://[^:/@\s'\"]*:)([^@/\s'\"{$][^@/\s'\"]*)(@)")
 ENV_SAMPLE = re.compile(r"(\.env\.(example|sample|template|dist|defaults?)$|\.(example|sample|template|dist)$|(^|/)(fixtures?|seeds?)/)", re.I)
 KV = re.compile(r"^\s*(export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*[:=]\s*['\"]?([^'\"\s#]+)")
 SECRETY_KEY = re.compile(r"(key|secret|token|passw|pwd|credential|dsn|private|auth)", re.I)
@@ -196,23 +196,52 @@ def skip(rel: str) -> bool:
     return any(low.endswith(e) for e in SKIP_EXT)
 
 
-def mask(line: str) -> str:
-    line = KNOWN_SECRET.sub(lambda m: m.group(0)[:4] + "…[masked]", line)
-    return URL_USERINFO.sub(lambda m: m.group(1) + "…[masked]" + m.group(3), line)
+DESCRIPTIONS = {
+    "tls-verify-off": "Check certificate verification and warning settings",
+    "tls-config-pin": "Check the configured group list",
+    "datastore-plain": "Confirm link encryption and server enforcement",
+    "base-image": "Check the runtime image and linked TLS library",
+    "bundled-tls": "Verify the TLS stack used by this dependency",
+    "weak-crypto": "Check whether this use is security-sensitive",
+    "at-rest-crypto": "Inspect storage encryption and key handling",
+    "secret-storage": "Check whether the stored value is protected",
+    "pq-vulnerable-sig": "Inventory signing algorithm and owner",
+}
+
+
+PACKAGE = Path(__file__).resolve().parents[1]
+
+
+def own_package(root: Path, path: Path) -> bool:
+    # A project-local install is tooling, not application evidence. Do not hide
+    # unrelated scripts, CI config or the host project's own fixtures.
+    if (root in PACKAGE.parents and PACKAGE in path.parents
+            and (PACKAGE / "SKILL.md").is_file()):
+        return True
+    parents = path.relative_to(root).parts
+    for i, part in enumerate(parents[:-2]):
+        if (part in (".agents", ".claude", ".gemini", ".codex")
+                and parents[i+1:i+3] == ("skills", "pqc-audit")):
+            folder = root.joinpath(*parents[:i+3])
+            return (folder / "SKILL.md").is_file() and (folder / "scripts/scan_repo.py").is_file()
+    return False
 
 
 def scan(root: str, only: set[str] | None) -> list[dict]:
     hits = []
+    root = Path(root).resolve()
     for rel in tracked_files(root):
         if skip(rel):
             continue
-        path = os.path.join(root, rel)
+        path = root / rel
         try:
+            if path.resolve() != path or own_package(root, path) or not path.is_file():
+                continue
             if os.path.getsize(path) > 2_000_000:
                 continue
             with open(path, "rb") as fh:
                 data = fh.read()
-        except OSError:
+        except (OSError, RuntimeError):
             continue
         if b"\0" in data[:4096]:
             continue
@@ -236,14 +265,13 @@ def scan(root: str, only: set[str] | None) -> list[dict]:
                 continue
             for m in rx.finditer(text):
                 i = bisect.bisect_right(starts, m.start())  # 1-based line number
-                ln = lines[i - 1]
                 if (name, i) in seen:
                     continue
-                if name == "weak-crypto" and "usedforsecurity=false" in ln.replace(" ", "").lower():
+                if name == "weak-crypto" and "usedforsecurity=false" in lines[i - 1].replace(" ", "").lower():
                     continue  # explicitly declared non-security use (checksums, cache keys)
                 seen.add((name, i))
                 hits.append({"rule": name, "severity": sev, "file": rel, "line": i,
-                             "where": where, "text": mask(ln.strip())[:200]})
+                             "where": where, "text": DESCRIPTIONS[name]})
         if (not only or "sample-secret" in only) and where != "doc" and (ENV_SAMPLE.search(rel) or where == "test"):
             for i, ln in enumerate(lines, 1):
                 kv = KV.match(ln)
@@ -259,7 +287,7 @@ def scan(root: str, only: set[str] | None) -> list[dict]:
                            and re.search(r"\d", val) and re.search(r"[A-Za-z]", val) and len(val) >= 20)
                 if known or generic:
                     hits.append({"rule": "sample-secret", "severity": "high", "file": rel, "line": i, "where": where,
-                                 "text": f"{key}=…[masked, {len(val)} chars{', known key format' if known else ''}]"})
+                                 "text": f"Check sample setting {key} (value withheld)"})
     return hits
 
 
@@ -291,7 +319,8 @@ def main() -> None:
     print("| rule | severity | code | tests | docs |\n|---|---|---|---|---|")
     for r in order:
         if by.get(r):
-            n = lambda w: sum(h["where"] == w for h in by[r])
+            def n(w):
+                return sum(h["where"] == w for h in by[r])
             print(f"| {r} | {top_sev(by[r])} | {n('code')} | {n('test')} | {n('doc')} |")
     for r in order:
         rows = by.get(r)

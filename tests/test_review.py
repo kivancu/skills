@@ -55,6 +55,64 @@ class Tracing(Sandbox):
         self.assertIn("tests/test_receipt.py:3", pr)
         self.assertNotIn("labels[read()]", pr)
 
+    def test_removed_key_beats_a_fallback_and_ranks_the_reachable_test(self):
+        src = self.write(
+            "gateway.py",
+            'def state():\n    return "failed"\ndef receipt():\n    return {"state":state(),"total":1}\n',
+        )
+        invoice = self.write(
+            "invoice.py",
+            'from gateway import receipt as build\ndef subject():\n    data=build()\n    return data["state"].upper()\n',
+        )
+        self.write(
+            "export.py",
+            'from gateway import receipt\nstatus=receipt()["state"]\ntotal=receipt()["total"]\n',
+        )
+        self.write(
+            "shadow.py",
+            'from gateway import receipt\ndef display():\n    data=receipt()\n    data=other()\n    return data["state"]\n',
+        )
+        self.write(
+            "guarded.py",
+            'from gateway import receipt\ndef display():\n    data=receipt()\n    return data["state"] if "state" in data else data["status"]\n',
+        )
+        self.write(
+            "parameter.py",
+            'from gateway import receipt\ndef display(receipt):\n    return receipt()["state"]\n',
+        )
+        self.write(
+            "widget.py",
+            'from gateway import state\nCOPY={"failed":"Try again"}\ndef caption():\n    return COPY.get(state(), "Processing")\n',
+        )
+        self.write(
+            "worker.py",
+            "from invoice import subject\ndef deliver():\n    mail(subject())\n",
+        )
+        self.write("tests/test_a.py", "from widget import caption\ncaption()\n")
+        self.write("tests/test_mail.py", "from worker import deliver\ndeliver()\n")
+        self.commit("send receipts")
+        src.write_text(
+            src.read_text().replace('"state"', '"status"').replace("failed", "pending")
+        )
+        data = json.loads(self.scan().stdout)["impact"]
+        self.assertEqual(
+            {(r["file"], r["line"]) for r in data["risks"]},
+            {("invoice.py", 4), ("export.py", 2)},
+        )
+        self.assertEqual(data["tests"][0]["file"], "tests/test_mail.py")
+        self.assertEqual(data["fallbacks"][0]["file"], "widget.py")
+        pr = self.scan("--format", "pr").stdout
+        self.assertLess(pr.index("invoice.py:4"), pr.index("widget.py:4"))
+        self.assertIn("KeyError", pr)
+        self.assertIn("worker.py:deliver", pr)
+        invoice.write_text(
+            invoice.read_text().replace(
+                'data["state"]', 'data.get("status", data.get("state"))'
+            )
+        )
+        updated = json.loads(self.scan().stdout)["impact"]
+        self.assertEqual([r["file"] for r in updated["risks"]], ["export.py"])
+
     def test_predicate_labels_are_not_outputs_and_direct_lookup_excludes_other_maps(
         self,
     ):
@@ -73,6 +131,43 @@ class Tracing(Sandbox):
         self.assertEqual(
             data["risks"], [{"file": "view.py", "line": 6, "missing": ["processing"]}]
         )
+
+    def test_sequential_reads_and_mutations(self):
+        src = self.write(
+            "source.py", 'def receipt():\n    return {"state": 1, "total": 2}\n'
+        )
+        self.write(
+            "reads.py",
+            'from source import receipt\ndef render():\n    data=receipt()\n    total=data["total"]\n    return data["state"], total\n',
+        )
+        self.write(
+            "mutate.py",
+            'from source import receipt\ndef render():\n    data=receipt()\n    data["state"] = "paid"\n    return data["state"]\n',
+        )
+        self.commit("send receipt")
+        src.write_text(src.read_text().replace('"state"', '"status"'))
+        self.assertEqual(
+            json.loads(self.scan().stdout)["impact"]["risks"],
+            [dict(file="reads.py", line=5, missing=["state"])],
+        )
+
+    def test_simple_mapping_helper_uses_the_read_line_ignoring_other_dictionaries(self):
+        src = self.write("source.py", 'def state():\n    return "paid"\n')
+        page = self.write(
+            "page.py",
+            'from source import state\nOTHER={"pending":0}\ndef label(value):\n    messages={"paid":1}\n    return messages[value]\ndef render():\n    return label(state())\n',
+        )
+        self.commit("old label")
+        src.write_text(src.read_text().replace("paid", "pending"))
+        data = json.loads(self.scan().stdout)["impact"]
+        self.assertEqual(
+            data["risks"], [dict(file="page.py", line=5, missing=["pending"])]
+        )
+        self.assertEqual(
+            data["risk_paths"][0]["consumers"], ["page.py:label", "page.py:render"]
+        )
+        page.write_text(page.read_text().replace('"paid":1', '"paid":1,"pending":2'))
+        self.assertFalse(json.loads(self.scan().stdout)["impact"]["risks"])
 
     def test_database_enum_event_and_sensitive_fields(self):
         enums = self.write(
@@ -203,6 +298,60 @@ class Evolution(Sandbox):
             [c for c in data["candidates"] if c["miner"] == "keyword_convention"]
         )
 
+    def test_qualified_receivers_scope_and_exceptions(self):
+        self.git("init", "-q")
+
+        def adapter(path, source="payments.gateway", alias="client", fixed=False):
+            key = ", key=order.id" if fixed else ""
+            self.write(
+                path,
+                f"from {source} import client as {alias}\n{alias}.charge(order{key})\n",
+            )
+
+        for name in ("a", "b", "c", "legacy"):
+            adapter(f"payments/{name}.py")
+        adapter("payments/mobile.py", alias="api")
+        adapter("battery/dock.py", source="battery.gateway")
+        self.write(
+            "payments/unknown.py", "def pay(client, order):\n    client.charge(order)\n"
+        )
+        self.commit("add modules")
+        for name in "abc":
+            adapter(f"payments/{name}.py", fixed=True)
+            self.commit("fix: add key")
+        args = ["--only", "fix_commit_pattern"]
+        item = self.data(*args)["candidates"][0]
+        self.assertEqual(
+            {r["file"] for r in item["remaining"]},
+            {"payments/mobile.py", "payments/legacy.py"},
+        )
+        self.assertEqual(
+            [e["file"] for e in item["unresolved"]], ["payments/unknown.py"]
+        )
+        self.assertEqual(item["rule"]["call"], "payments.gateway.client.charge")
+        overrides = self.json_file(
+            "triage.json",
+            {
+                item["id"]: {
+                    "decision": "accept",
+                    "ignore_files": ["payments/legacy.py"],
+                }
+            },
+        )
+        args.extend(["--paths", "payments", "--triage", overrides])
+        for kind in ("agents", "claude", "semgrep"):
+            out = self.cli("--repo", self.repo, *args, "--format", kind).stdout
+            self.assertIn("payments/legacy.py", out)
+            self.assertIn("payments/**", out)
+            if kind == "semgrep":
+                self.assertEqual(
+                    json.loads(out)["rules"][0]["paths"]["include"], ["/payments/**"]
+                )
+        self.assertEqual(
+            self.data(*args)["candidates"][0]["remaining"],
+            [{"file": "payments/mobile.py", "line": 2}],
+        )
+
     def test_rule_feedback_and_machine_readable_drafts(self):
         self.adapters()
         hit = self.data("--only", "keyword_convention")["candidates"][0]
@@ -221,7 +370,7 @@ class Evolution(Sandbox):
             self.assertIn("d.py", rendered)
             if mode == "semgrep":
                 self.assertEqual(
-                    json.loads(rendered)["rules"][0]["paths"]["exclude"], ["d.py"]
+                    json.loads(rendered)["rules"][0]["paths"]["exclude"], ["/d.py"]
                 )
         self.assertFalse((self.repo / "AGENTS.md").exists())
         self.assertEqual(self.git("status", "--porcelain"), "")

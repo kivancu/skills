@@ -18,6 +18,8 @@
 
 ## Reproducing a result
 
+Resolved Python imports and aliases share a qualified receiver name across history and current source. For example, a payment client imported as `api` stays distinct from an unrelated battery client. Review `unresolved` sites separately. Spelling-only patterns, parameters, reassignments, dynamic dispatch and JavaScript text matches require confirmation. Do not extend an import-specific rule to an uncertain receiver.
+
 For Python, compare syntax trees around both sides of each Git hunk. A new keyword must extend the previous set. A changed value alone is ignored. Ambiguous pairings are skipped. A replacement needs a single dotted call on each side. JavaScript and TypeScript replacements use single-line text. The history pass examines at most 30 changed Python files per fix, each with up to 150 hunks and 512 KB per version. `skipped_pairs` includes unparseable or unavailable file versions. Look for unrelated receivers sharing a name. Explicit arguments may be optional by design.
 
 Use `--since 90d`, `--since 6mo` or an ISO date. Adjust `--max-commits`, `--min-fixes` and `--limit` explicitly. The history search covers Python, JavaScript and TypeScript patch lines under the same paths as the code scan. Generated directories, migrations and tests are excluded. Current files larger than 512 KB, binary content, invalid Python and long minified lines can be skipped. Text matches cannot resolve imports or prove control flow.

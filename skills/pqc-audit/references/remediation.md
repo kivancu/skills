@@ -11,7 +11,7 @@ Adapt to the project's own conventions. They win.
 1. Re-enable TLS verification (P0)
 2. Encrypt tokens and secrets at rest (P0)
 3. Remove real credentials from sample files (P0)
-4. Replace a P-256 CA chain (P1, deadline 2027-03-15)
+4. Replace a P-256 CA chain (P1 for in-scope chains, see [timeline](timeline.md))
 5. Upgrade runtime images to a PQ-capable TLS stack (P1)
 6. Turn on hybrid PQ at the edge (P1)
 7. Datastore and broker links (P1/P2)
@@ -57,7 +57,7 @@ Adapt to the project's own conventions. They win.
 3. Add a secret scanner (gitleaks, trufflehog, or the host's push protection) to CI if there is none.
 
 ## 4. Replace a P-256 CA chain
-1. List every hostname whose chain shows `ca-key-ec-p256` (`tls_probe.py`), including staging, API and webhook endpoints.
+1. For each `ca-key-ec-p256` lead, complete the [Chrome Root Store applicability check](phase-b.md) first. Scope any proposed change to confirmed affected hosts. Keep unknown trust paths in the verification list.
 2. **Find who controls issuance.** A CDN-managed edge certificate (Cloudflare, CloudFront/ACM, Google-managed) follows the provider's own migration; check their notice and whether a certificate-authority setting exists. ACME automation can switch to a chain or CA whose intermediate and root are P-384 or RSA. Manually bought certificates need a reissue.
 3. **Pinned clients first.** Ship app or SDK releases that accept the new chain before you switch, or pin the SPKI of a stable non-P-256 root.
 4. **Switch staging first, then production.** Keep the old certificate for rollback until the deadline.

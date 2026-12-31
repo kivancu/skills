@@ -5,6 +5,9 @@ import re
 from collections import defaultdict, deque
 from pathlib import Path
 
+from consumers import accesses, risk_paths
+from receivers import receivers
+
 JS = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
 SOURCE = JS | {".py", ".sql", ".proto", ".graphql"}
 JS_NAME = re.compile(
@@ -47,12 +50,19 @@ class Index(ast.NodeVisitor):
         self.calls = []
         self.aliases = {}
         self.stack = []
-        self.labels = set()
+        self.return_fields = defaultdict(set)
+        self.unresolved_returns = set()
         self.return_labels = {}
+        self.outputs = defaultdict(set)
         self.maps = {}
-        self.lookups = {}
         self.enums = []
-        self.visit(ast.parse(text))
+        tree = ast.parse(text)
+        self.visit(tree)
+        self.reads = accesses(tree)
+        self.bindings = {
+            (n.lineno, n.col_offset): name if bound else None
+            for n, (name, bound) in receivers(tree, path).items()
+        }
 
     def visit_FunctionDef(self, node):
         self.stack.append(node.name)
@@ -90,7 +100,9 @@ class Index(ast.NodeVisitor):
     def visit_Call(self, node):
         name = dotted(node.func)
         if name:
-            self.calls.append((".".join(self.stack) or "<module>", name, node.lineno))
+            self.calls.append(
+                (".".join(self.stack) or "<module>", name, node.lineno, node.col_offset)
+            )
         self.generic_visit(node)
 
     def visit_Attribute(self, node):
@@ -98,7 +110,12 @@ class Index(ast.NodeVisitor):
             name = dotted(node.value)
             if name:
                 self.calls.append(
-                    (".".join(self.stack) or "<module>", name, node.lineno)
+                    (
+                        ".".join(self.stack) or "<module>",
+                        name,
+                        node.lineno,
+                        node.col_offset,
+                    )
                 )
         self.generic_visit(node)
 
@@ -117,6 +134,14 @@ class Index(ast.NodeVisitor):
                 }
             return set()
 
+        owner = ".".join(self.stack)
+        self.outputs[owner].update(possible(node.value))
+        if isinstance(node.value, ast.Dict) and all(
+            isinstance(k, ast.Constant) for k in node.value.keys
+        ):
+            self.return_fields[owner].update(possible(node.value))
+        else:
+            self.unresolved_returns.add(owner)
         if isinstance(node.value, (ast.IfExp, ast.Dict, ast.Constant)):
             for no in range(node.lineno, node.end_lineno + 1):
                 self.return_labels[no] = possible(node.value)
@@ -132,23 +157,6 @@ class Index(ast.NodeVisitor):
                     self.maps[(".".join(self.stack), target.id)] = {
                         k.value for k in node.value.keys
                     }
-        self.generic_visit(node)
-
-    def visit_Subscript(self, node):
-        if isinstance(node.value, ast.Name) and isinstance(node.slice, ast.Call):
-            self.lookups[node.slice.lineno] = (".".join(self.stack), node.value.id)
-        self.generic_visit(node)
-
-    def lookup_keys(self, no):
-        if no in self.lookups:
-            scope, name = self.lookups[no]
-            return self.maps.get((scope, name), self.maps.get(("", name)))
-        return None
-
-    def visit_Dict(self, node):
-        for key in node.keys:
-            if isinstance(key, ast.Constant) and isinstance(key.value, str):
-                self.labels.add(key.value)
         self.generic_visit(node)
 
     def enclosing(self, line):
@@ -262,10 +270,26 @@ def delta(path, before, after, patch, old, new):
                 side="current" if side else "base",
                 symbol=owner,
                 kind=kind,
-                added=sorted(added - removed),
+                added=sorted(
+                    added
+                    - removed
+                    - (old.outputs[owner] if old and kind == "response" else set())
+                ),
                 removed=sorted(removed - added),
             )
         )
+        if (
+            old
+            and new
+            and kind == "response"
+            and owner in new.return_fields
+            and owner not in new.unresolved_returns
+        ):
+            dropped = (
+                removed & old.return_fields.get(owner, set())
+            ) - new.return_fields[owner]
+            if dropped:
+                result[-1]["removed_fields"] = sorted(dropped)
     return names, result
 
 
@@ -343,11 +367,15 @@ class Graph:
         modules = {i.mod: i for i in self.index.values()}
         reverse = defaultdict(list)
         for path, info in self.index.items():
-            for owner, call, no in info.calls:
+            for owner, call, no, column in info.calls:
                 first, _, rest = call.partition(".")
                 kind = "local"
                 if first in info.aliases:
-                    target = (info.aliases[first] + "." + rest).rstrip(".")
+                    target = info.bindings.get(
+                        (no, column), (info.aliases[first] + "." + rest).rstrip(".")
+                    )
+                    if not target:
+                        continue
                     kind = "import"
                     pkg, _, member = target.rpartition(".")
                     # Follow package re-exports without importing project code.
@@ -370,7 +398,7 @@ class Graph:
                     kind = "unique name"
                 if len(choices) == 1:
                     producer = next(iter(choices))
-                    reverse[producer].append(((path, owner), no, kind))
+                    reverse[producer].append(((path, owner), no, kind, column))
         js_seen = set()
         for path, no, name, receiver in self.js_calls:
             choices = simple.get(name, set())
@@ -380,7 +408,7 @@ class Graph:
                     continue
                 if source[0] != path and Path(source[0]).suffix in JS:
                     js_seen.add((path, name))
-                    reverse[source].append(((path, "<reference>"), no, "text"))
+                    reverse[source].append(((path, "<reference>"), no, "text", 0))
         queue = deque((s, 0) for s in sorted(self.seeds))
         visited = set(self.seeds)
         edges = []
@@ -406,7 +434,7 @@ class Graph:
                 ].lstrip("_")
                 return (not (test_path(path) and match), hit)
 
-            for dest, no, kind in sorted(reverse[source], key=rank):
+            for dest, no, kind, column in sorted(reverse[source], key=rank):
                 if len(edges) >= self.limit:
                     self.notices.add("Caller edge limit reached")
                     queue.clear()
@@ -418,6 +446,7 @@ class Graph:
                     consumer=":".join(dest),
                     file=dest[0],
                     line=no,
+                    column=column + 1,
                     depth=depth + 1,
                     resolution=kind,
                 )
@@ -436,28 +465,10 @@ class Graph:
                 elif dest not in visited:
                     visited.add(dest)
                     queue.append((dest, depth + 1))
-        risks = []
-        for fact in self.facts:
-            if fact["kind"] not in {"response", "enum"} or not fact["added"]:
-                continue
-            for edge in edges:
-                info = self.index.get(edge["file"])
-                if info and edge["producer"] == fact["file"] + ":" + fact["symbol"]:
-                    keys = info.lookup_keys(edge["line"])
-                    if keys is None:
-                        if not (set(fact["removed"]) & info.labels):
-                            continue
-                        keys = info.labels
-                    missing = sorted(set(fact["added"]) - keys)
-                    if missing:
-                        risks.append(
-                            dict(file=edge["file"], line=edge["line"], missing=missing)
-                        )
         return dict(
             producers=sorted(":".join(s) for s in self.seeds),
             contracts=self.facts,
             edges=edges,
-            tests=list(tests.values()),
-            risks=risks,
+            **risk_paths(self.facts, edges, self.index, tests),
             limits=sorted(self.notices),
         )

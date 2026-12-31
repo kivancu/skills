@@ -37,13 +37,13 @@ The same run inspected up to 500 non-merge commits per project since 2020-01-01,
 
 | Pinned checkout | Commits | Fix subjects | Current Python keyword conventions |
 |---|---:|---:|---:|
-| [Click](https://github.com/pallets/click/tree/fb0a8e1a6283e5267478120a6cc0a01909fff3b0) | 500 | 94 | 2 |
+| [Click](https://github.com/pallets/click/tree/fb0a8e1a6283e5267478120a6cc0a01909fff3b0) | 500 | 94 | 3 |
 | [Flask](https://github.com/pallets/flask/tree/49943b5a94413a530761350f04e896f76e8d620e) | 500 | 82 | 3 |
 | [Express](https://github.com/expressjs/express/tree/2b40687138943154feb41dbf378b3c795db54c72) | 500 | 93 | 0 |
 
 No before-and-after transformation met the three-fix threshold in these windows. One Click file pair was skipped. The Express checkout was shallow. Keyword inference currently uses Python only. Repeated argument fixes and replacement calls are exercised with controlled local histories in [the regression tests](../tests/test_review.py).
 
-**Noise matters.** In Click, 31 of 33 calls to `click.option` passed `help`. Another 10 of 13 calls to `click.style` passed `fg`. The generated Semgrep drafts flagged the same five outliers as the miner. Three of those five are intentional examples of [blinking and underlining](https://github.com/pallets/click/blob/fb0a8e1a6283e5267478120a6cc0a01909fff3b0/examples/colors/colors.py#L38-L39) or [background color](https://github.com/pallets/click/blob/fb0a8e1a6283e5267478120a6cc0a01909fff3b0/examples/termui/termui.py#L19). The other two warrant review. A majority convention alone is weak justification for a mandatory rule.
+**Noise matters.** In Click, 31 of 33 calls to `click.option` passed `help`. Another 10 of 13 calls to `click.style` passed `fg`. The generated Semgrep drafts flagged the same five example locations as the miner for these two conventions. Three of those five are intentional examples of [blinking and underlining](https://github.com/pallets/click/blob/fb0a8e1a6283e5267478120a6cc0a01909fff3b0/examples/colors/colors.py#L38-L39) or [background color](https://github.com/pallets/click/blob/fb0a8e1a6283e5267478120a6cc0a01909fff3b0/examples/termui/termui.py#L19). The other two warrant review. A third signal came from resolving imports. Three of four calls to `click._compat.open_stream` pass `atomic`. The remaining [standard-stream branch](https://github.com/pallets/click/blob/fb0a8e1a6283e5267478120a6cc0a01909fff3b0/src/click/utils.py#L127-L128) uses a relative import. The Semgrep replay did not match this sixth site. Check the intended behavior before adopting a rule.
 
 **Decision recall.** In a disposable Click checkout we attached a test record to `tests/test_utils/test_confirm.py`. The helper followed the [real rename](https://github.com/pallets/click/commit/fb0a8e1a6283e5267478120a6cc0a01909fff3b0) to `tests/integration/test_termui/test_confirm.py`. A separate test guideline based on `click.option` produced two matching locations in the combined impact report. These records are fixtures, not upstream policies. We also created local drafts from the Flask commit and [Express PR 7459](https://github.com/expressjs/express/pull/7459) without saving them to the projects.
 
@@ -69,5 +69,6 @@ To reproduce the separate Semgrep comparison, run these commands against the pin
 git clone --no-checkout "$projects/click" "$projects/click-pinned"
 git -C "$projects/click-pinned" checkout --detach fb0a8e1a6283e5267478120a6cc0a01909fff3b0
 python3 skills/pattern-miner/scripts/mine.py --repo "$projects/click-pinned" --only keyword_convention --format semgrep > "$projects/checks.json"
-semgrep scan --metrics=off --config "$projects/checks.json" "$projects/click-pinned/examples"
+cd "$projects/click-pinned"
+semgrep scan --metrics=off --disable-version-check --config "$projects/checks.json" examples src
 ```
