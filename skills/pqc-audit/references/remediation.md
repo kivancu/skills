@@ -41,11 +41,11 @@ Adapt to the project's own conventions. They win.
 
 **Sequence (each step ships on its own):**
 1. **Expand.** Add the encrypted column, or teach the field to read both formats: detect ciphertext by its prefix, otherwise treat the value as legacy plaintext.
-2. **Dual-write.** All writers write ciphertext. Readers accept both formats.
-3. **Backfill.** An idempotent, batched, resumable job encrypts the legacy rows. Log only counts.
-4. **Verify.** A query that counts rows still parseable as plaintext returns 0, without printing values.
-5. **Enforce.** Drop the plaintext read path (and the plaintext column, if separate).
-6. **Rotate.** Prove a key rotation works end to end in a test (re-encrypt under a new key version).
+2. **Dual-write.** During mixed deployments keep the new ciphertext and legacy columns in sync. Test both reader versions. For an in-place migration deploy readers for both formats everywhere before enabling ciphertext writes.
+3. **Backfill.** Encrypt legacy rows in resumable batches without overwriting newer writes. Log counts only. A second pass over the same completed batch must change zero rows.
+4. **Switch reads.** Prefer ciphertext and allow fallback only for unmigrated rows. Test legacy reads and rejection of tampered ciphertext. Monitor fallback counts and keep the previous compatible reader available.
+5. **Enforce.** Once missing ciphertext and fallback counts are zero for all populated fields, stop legacy writes and reads. Test a ciphertext-only write with the rollback reader.
+6. **Clean up.** Retire plaintext columns after the rollback window. Verify a round-trip and key rotation under a new key version.
 
 **Tests:** round-trip; legacy plaintext is still read during migration; tampered ciphertext is rejected; logs and errors never include the value.
 
@@ -55,13 +55,14 @@ Adapt to the project's own conventions. They win.
 1. Replace the value with a placeholder such as `changeme` or `<set-in-secret-manager>`, and document where the real value lives.
 2. Tell the owner the value must be **rotated**, because it is in git history. Do not rotate it yourself. Rewriting history is the owner's decision.
 3. Add a secret scanner (gitleaks, trufflehog, or the host's push protection) to CI if there is none.
+4. **Done** when the current-tree scan clears the named setting and the owner confirms the old key ID is revoked and the replacement passes an authorized service check. A clean file alone cannot prove revocation.
 
 ## 4. Replace a P-256 CA chain
-1. For each `ca-key-ec-p256` lead, complete the [Chrome Root Store applicability check](phase-b.md) first. Scope any proposed change to confirmed affected hosts. Keep unknown trust paths in the verification list.
+1. For each `ca-key-ec-p256` lead, complete the [current policy and chain checks](timeline.md) first. Stop at evidence collection unless both confirm an affected host. Keep unverified deadlines and certificate changes out of the plan.
 2. **Find who controls issuance.** A CDN-managed edge certificate (Cloudflare, CloudFront/ACM, Google-managed) follows the provider's own migration; check their notice and whether a certificate-authority setting exists. ACME automation can switch to a chain or CA whose intermediate and root are P-384 or RSA. Manually bought certificates need a reissue.
 3. **Pinned clients first.** Ship app or SDK releases that accept the new chain before you switch, or pin the SPKI of a stable non-P-256 root.
-4. **Switch staging first, then production.** Keep the old certificate for rollback until the deadline.
-5. **Done** when `tls_probe.py` shows no `ca-key-ec-p256` on any listed host and `chain-does-not-verify` is absent. Re-check after every automated renewal, because some providers alternate chains.
+4. **Switch staging first, then production.** Roll back only to a chain still trusted by the affected clients.
+5. **Done** when `tls_probe.py HOST` shows a verified chain and a fresh Chrome path check confirms a trusted root with no affected CA keys for every targeted hostname. Re-check after automated renewals because some providers alternate chains.
 
 ## 5. Upgrade runtime images to a PQ-capable TLS stack
 **Target.** Every runtime negotiates `X25519MLKEM768` on outbound TLS. See `runtimes.md` for targets: Debian 13 trixie, Ubuntu 26.04, Alpine 3.25, RHEL 10.1, Go ≥ 1.24, Node ≥ 22.20/24.5, JDK 27, rustls ≥ 0.23.27 with aws-lc-rs.
@@ -75,7 +76,7 @@ Adapt to the project's own conventions. They win.
 6. Roll out with a canary. Rollback means redeploying the previous image digest.
 7. Remove pinned group lists that exclude `X25519MLKEM768`: Go `CurvePreferences`, Node `ecdhCurve`, `jdk.tls.namedGroups`.
 
-**Done** when every image reports a hybrid group, CI is green, and the old distro name no longer appears anywhere (`grep -rn bookworm`, or whichever codename you replaced).
+**Done** when each rebuilt image passes its service tests and its runtime reports the expected hybrid group against an approved hybrid peer. Record each digest and group separately. A missing group leaves that image unmeasured.
 
 ## 6. Turn on hybrid PQ at the edge
 - **Managed CDN or load balancer.**
@@ -94,7 +95,8 @@ Adapt to the project's own conventions. They win.
 - **Redis/Valkey.** Use `rediss://` and enable TLS on the server. Managed in-transit encryption (for example ElastiCache) often requires a new cluster, so plan a cutover.
 - **Kafka** `SASL_SSL`/`SSL`; **MongoDB** `tls=true`; **ClickHouse** 8443/9440 with `secure=True`; **AMQP** `amqps://`.
 - **Inside a cluster,** service-mesh mTLS is an alternative to per-client TLS. Record which one you chose.
-- **Done** when the session view (`pg_stat_ssl`, `Ssl_version`) shows TLS, the plaintext enforcement test is refused, and the connection string verifies the certificate.
+- **Database proof.** Use the application session view (`pg_stat_ssl` or `Ssl_version`) to confirm TLS. Verify that a wrong hostname and a plaintext connection fail in the enforcement test.
+- **Broker proof.** Repeat a client operation on each broker using its real client configuration. For Redis, expect `PING` over verified TLS to return `PONG`. An untrusted CA must fail verification and a plaintext client must be refused once enforcement is enabled.
 
 ## 8. SSH
 - Run OpenSSH ≥ 10.0 on clients, bastions, CI runners and servers you control.

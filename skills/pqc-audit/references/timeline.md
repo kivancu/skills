@@ -1,12 +1,17 @@
 # Dated facts and primary sources
 
-As of **2026-12-12**. Every line was checked against the source it cites. Dates move: before you write one into a deliverable, re-check it if you can, and otherwise write "as of 2026-12-12".
+The standards and software notes below are a **2026-12-12** snapshot. Recheck each primary source and its scope before assigning a deadline. Where that is impossible, leave the deadline pending.
 
-## Deadlines that bind ordinary web services
+## Chrome public TLS policy
+
+1. Check the [Chrome Root Program notice](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o), its follow-ups and the [Chrome Security announcement](https://blog.google/security/keeping-https-connections-safe-in-chrome/) for revisions. Record the current source URL, when you checked it, the affected releases and whether enforcement is proposed or in effect. A cached report or this snapshot cannot establish the current schedule.
+2. For each authorized hostname, verify the path Chrome builds from the served chain. Record the trust anchor, its Chrome Root Store membership and the key types of all intermediates and the root. Look for ECDSA P-256 CA keys. Exclude locally trusted private PKI. A leaf key, a negotiated TLS group or a successful local OpenSSL check alone cannot decide applicability.
+3. Only for a verified affected path under a verified policy, cite the applicable effective time with timezone, release and source. For confirmed unaffected paths say why. If policy or chain evidence is missing, report **Chrome deadline pending verification** with the missing check. Omit dates, countdowns and requests to replace certificates in that case.
+
+## Other transition schedules
 
 | When | What | Who it hits | Source |
 |---|---|---|---|
-| **2027-03-15** | Chrome intends to stop trusting **CA keys that use ECDSA P-256** in chains to a Chrome Root Store root. Affected sites get a full-page interstitial. Every CA key in the served chain counts (root or intermediate); the leaf key does not. Roots in locally trusted private PKIs are not blocked. CAs are told to move off P-256, "ideally" to CNSA 1.0-compliant keys (P-384, or RSA ≥ 3072). Announced 2026-12-03, updated 2026-12-11. | Any public site whose chain has a P-256 intermediate or root. Examples at time of writing: Google Trust Services WE1/WE2, which front many Cloudflare and Google-hosted sites, and Sectigo E36. | https://blog.google/security/keeping-https-connections-safe-in-chrome/ |
 | after **2030** / after **2035** | NIST IR 8547 (final, October 2026). ECDSA, EdDSA, RSA signatures, finite-field and elliptic-curve DH/MQV, and RSA key transport are **deprecated after 2030 and disallowed after 2035**, at every security strength. 112-bit symmetric algorithms are disallowed in 2030; AES-128 and stronger remain acceptable. | Anyone following NIST guidance, and federal suppliers. | https://doi.org/10.6028/NIST.IR.8547 |
 | **2030-12-31** / **2031-12-31** | Executive Order 14412 and OMB M-26-15, as cited in NIST IR 8547. The government's most sensitive systems (high-value assets, high-impact systems) must use PQC for key establishment by 2030-12-31 and for digital signatures by 2031-12-31. | US federal systems and their vendors. | NIST IR 8547 §1 |
 | 2025 → 2033 | NSA CNSA 2.0. Web browsers, servers and cloud services: support and prefer by 2025, use exclusively by 2033. Networking equipment: 2026 / 2030. Software and firmware signing: 2025 / 2030. New National Security Systems (NSS) acquisitions must comply from 2027-01-01. Requires AES-256, ML-KEM-1024 and ML-DSA-87. | National Security Systems and their vendors; widely used as a benchmark. | https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0__FAQ_v2.2.PDF |

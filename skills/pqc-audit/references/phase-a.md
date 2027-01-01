@@ -70,7 +70,7 @@ Before returning the report, check that each priority and claim is supported.
 
 - Put application calls with disabled certificate verification first under **P0 · Exploitable now**. Cite the application file and line alone in the finding. Test doubles and assertions belong outside the findings table, even when they assert the same behavior.
 - Distinguish configuration from deployed behavior. Reading a Dockerfile or curve list cannot establish the running library, negotiated group or public trust path. When no handshake was observed, state that live readiness remains unverified.
-- For any Chrome CA discussion, include the trust boundary in the actual report. Verify the served chain, intermediates and trust anchor. The policy applies to chains ending at a Chrome Root Store root. Locally trusted private PKI is excluded. Unknown root means unknown applicability. Consult [the dated source](timeline.md) before quoting a date.
+- For Chrome, report the [policy and chain checks](timeline.md) per host. Exclude locally trusted private PKI. Unless the current notice and an affected path to a Chrome Root Store root are both verified, omit any Chrome date, countdown or reissue request. State which evidence is missing.
 
 Use this report layout.
 

@@ -36,7 +36,7 @@ mkdir -p "$root/skills" "$root/.claude-plugin"
 cp README.md LICENSE "$root/"
 cp -R skills/pqc-audit "$root/skills/pqc-audit"
 cp -R evals/pqc-audit "$root/evals"
-printf '%s\n' '{"name":"pqc-review","version":"1.1.0","description":"Local PQC readiness review.","author":{"name":"kivancu"}}' > "$root/.claude-plugin/plugin.json"
+printf '%s\n' '{"name":"pqc-review","version":"1.1.1","description":"Local PQC readiness review.","author":{"name":"kivancu"}}' > "$root/.claude-plugin/plugin.json"
 claude plugin validate --strict "$root"
 claude plugin eval "$root" --tag routing --ablation none --runs 3 --no-publish --disallow-tools Bash Write Edit WebFetch Agent
 claude plugin eval "$root" --case 'phase-*' --scaffold --runs 1 --no-publish --disallow-tools Bash Write Edit WebFetch Agent

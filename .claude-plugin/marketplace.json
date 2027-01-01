@@ -10,7 +10,7 @@
       "name": "pqc-audit",
       "source": "./skills/pqc-audit",
       "description": "Audit post-quantum readiness or turn an existing PQC findings report into a prioritized remediation plan. Check TLS, certificates, runtimes and stored secrets. Implement approved fixes only.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "category": "security",
       "tags": ["security", "post-quantum", "pqc", "tls", "ml-kem", "cryptography", "audit"],
       "skills": ["."],
