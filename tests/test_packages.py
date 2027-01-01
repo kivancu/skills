@@ -1,9 +1,12 @@
 """Check the paths users actually follow in the catalog and installed folders."""
 
 import json
+import os
+from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from support import ROOT, SKILLS
@@ -98,3 +101,50 @@ class Packages(unittest.TestCase):
             pattern = re.search("input_match: '(.+)'", activation).group(1)
             self.assertRegex('{"skill":"pqc-review:pqc-audit"}', pattern)
             self.assertNotRegex('{"skill":"pqc-review:what-breaks"}', pattern)
+
+    def test_review_suite_separates_project_evidence_from_answer_graders(self):
+        cases = json.loads((ROOT / "evals/cases.json").read_text())
+        with tempfile.TemporaryDirectory() as temp:
+            path = subprocess.check_output(
+                [sys.executable, "-BS", ROOT / "evals/review.py"],
+                env=dict(os.environ, TMPDIR=temp),
+                text=True,
+                timeout=30,
+            )
+            root = Path(path.strip())
+            self.assertTrue(root.is_relative_to(Path(temp).resolve()))
+            self.assertEqual(
+                {p.name for p in (root / "skills").iterdir()}, set(REVIEW_SKILLS)
+            )
+            for skill in REVIEW_SKILLS:
+                case = root / "evals" / f"review-{skill}"
+                control = root / "evals" / f"control-{skill}"
+                self.assertIn(
+                    cases[skill]["near_miss"], (control / "prompt.md").read_text()
+                )
+                self.assertIn(
+                    "max: 0", (control / "graders/00-no-skill.md").read_text()
+                )
+                activation = (case / "graders/00-activation.md").read_text()
+                pattern = re.search("input_match: '(.+)'", activation).group(1)
+                for name in REVIEW_SKILLS:
+                    call = json.dumps({"skill": f"review-tools:{name}"})
+                    self.assertEqual(bool(re.search(pattern, call)), skill == name)
+                project = Path(temp) / skill
+                project.mkdir()
+                subprocess.run(
+                    ["bash", case / "place-files.sh"], cwd=project, check=True
+                )
+                self.assertTrue((project / "changes.patch").read_text())
+                self.assertFalse((project / ".git").exists())
+                self.assertFalse(list(project.rglob("SKILL.md")))
+                visible = (case / "prompt.md").read_text() + "".join(
+                    p.read_text() for p in project.rglob("*") if p.is_file()
+                )
+                answers = sorted((case / "graders").glob("*-answer.md"))
+                self.assertEqual(len(answers), len(cases[skill]["checks"]))
+                for file, check in zip(answers, cases[skill]["checks"]):
+                    grader = file.read_text()
+                    self.assertIn("focus: last_message", grader)
+                    self.assertIn(check, grader)
+                    self.assertNotIn(check, visible)

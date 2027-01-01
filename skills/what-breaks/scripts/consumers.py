@@ -54,6 +54,10 @@ def accesses(tree):
     reads = defaultdict(list)
     helpers = local_lookups(tree)
 
+    def result(expr):
+        # Match the call's coordinates, not the start of the await expression.
+        return expr.value if isinstance(expr, ast.Await) else expr
+
     def inspect(node, values):
         if (
             isinstance(node, ast.Call)
@@ -61,7 +65,7 @@ def accesses(tree):
             and node.func.id in helpers
             and len(node.args) == 1
         ):
-            arg = node.args[0]
+            arg = result(node.args[0])
             source = values.get(arg.id) if isinstance(arg, ast.Name) else arg
             if isinstance(source, ast.Call):
                 name, line = helpers[node.func.id]
@@ -80,6 +84,7 @@ def accesses(tree):
             target, key, optional = node.func.value, node.args[0], True
         else:
             return
+        target, key = result(target), result(key)
         if isinstance(key, ast.Constant) and isinstance(key.value, str):
             source = values.get(target.id) if isinstance(target, ast.Name) else target
             access = ("field", key.value)
@@ -145,14 +150,15 @@ def accesses(tree):
                 for node in ast.walk(stmt):
                     if isinstance(node, ast.Name) and node not in safe_reads:
                         values.pop(node.id, None)
-                if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and isinstance(
-                    stmt.value, ast.Call
-                ):
+                if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+                    value = result(stmt.value)
+                    if not isinstance(value, ast.Call):
+                        continue
                     targets = (
                         stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
                     )
                     if len(targets) == 1 and isinstance(targets[0], ast.Name):
-                        values[targets[0].id] = stmt.value
+                        values[targets[0].id] = value
     return reads
 
 

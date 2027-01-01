@@ -11,7 +11,7 @@ from pathlib import Path
 
 from records import check, graph, normalize, pending, unique
 from provenance import verify
-from receivers import dotted, receivers
+from receivers import dotted, keyword_names, receivers
 
 
 def git(root, *args):
@@ -262,9 +262,13 @@ def conflicts(path, text, rule):
                     continue
             elif name not in (actual, dotted(node.func)):
                 continue
-            keys = {kw.arg for kw in node.keywords}
             if rule["kind"] == "require_keyword":
-                if None not in keys and rule["keyword"] not in keys:
+                keys = keyword_names(node)
+                if rule["keyword"] in keys:
+                    continue
+                if None in keys:
+                    yield node.lineno, None
+                else:
                     yield (
                         node.lineno,
                         "missing explicit " + rule["keyword"] + " in " + name,
@@ -343,6 +347,13 @@ def inspect(root, entries, paths, renames, matches, stale_days, inventory=False)
                     continue
                 text = file.read_text(encoding="utf-8")
                 for line, reason in conflicts(path, text, rule):
+                    if reason is None:
+                        warnings.append(
+                            f"{key} · {path}:{line} · cannot verify {rule['keyword']} "
+                            f"in {rule['call']} with dynamic keyword arguments"
+                        )
+                        skipped += 1
+                        continue
                     findings.append(
                         dict(
                             id=key,

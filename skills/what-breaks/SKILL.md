@@ -19,12 +19,14 @@ python3 scripts/impact.py scan --repo /path/to/repo --base HEAD --depth 4 --form
 python3 scripts/impact.py scan --repo /path/to/repo --symbol capture_status
 ```
 
-3. Follow a changed output to the line that reads it. Compare required indexing, default values, guarded reads and unrelated fields. Check the caller path through jobs, stored data and mixed versions. A text or unique-name edge needs verification.
+3. Follow a changed output to the line that reads it, including results returned through `await`. Compare required indexing, default values, guarded reads and unrelated fields. Check the caller path through jobs, stored data and mixed versions. A text or unique-name edge needs verification.
 4. If provided, pass `--patterns patterns.json` or `--memory memory.json` to surface overlapping fixes and decisions. Separate introduced, existing and uncertain issues. Regenerate reports marked stale or unverified before citing them. See [scan formats and limits](references/scan.md).
 
 ## Return a decision
 
-Start with the strongest supported chain: producer change → consumer line → user-visible effect → first test and expected result. Say which failures are inferred, where coverage ends, and how to roll forward or back. For a full assessment use the [nine areas and evidence rules](references/review.md). Keep sensitive values out of the answer. A reviewer decides whether to release.
+Start with the strongest supported chain from producer change to consumer, user-visible effect and first test with its expected result. Read both current files and cite the changed output and the consuming expression as `path:line`. A patch has its own line numbers. Cite those against the patch file only. If a source file is unavailable, mark its location unverified.
+
+Label expected test outcomes by revision. Check which side of the patch matches the checkout before distinguishing the base from the reviewed change. Separate predictions from observed test results. State where coverage ends and how to roll forward or back. For a full assessment use the [nine areas and evidence rules](references/review.md). Keep sensitive values out of the answer. A reviewer decides whether to release.
 
 Default to a short response. `--format pr` gives a draft with test locations. For a detailed report follow [this example](examples/report.json). The validator checks cited locations and internal consistency. Review the reasoning and run any authorized tests separately.
 

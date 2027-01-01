@@ -30,7 +30,7 @@ Git renames use similarity detection in the working diff and the last 300 first-
 
 A reviewed [guideline](../examples/guideline.json) can carry one rule scoped to its paths. Rules are data. Arbitrary code and regular expressions are unsupported.
 
-- `{"kind":"require_keyword","call":"client.charge","keyword":"idempotency_key"}` checks Python AST calls with that spelling. Dynamic keyword forwarding is skipped.
+- `{"kind":"require_keyword","call":"client.charge","keyword":"idempotency_key"}` checks the presence of a keyword, including keys in unpacked dictionary literals. A known key satisfies the check even with other dynamic arguments. Forwarding unknown keys without a known match produces a file and line warning, `partial` coverage and a nonzero `--strict` result. Check the value and its stability across retries separately.
 - `{"kind":"replace_call","call":"client.charge","replacement":"client.charge_once"}` identifies the old dotted call in Python or likely text matches in JS and TS.
 
 Only active, unconflicted, ratified records are checked. Python calls use unambiguous import paths where available. Verify dynamic receivers and deliberate exceptions manually. A prose-only decision needs human interpretation. Code checks inspect matched files in full, so a mismatch may predate the diff.

@@ -77,6 +77,45 @@ class Memory(Sandbox):
         self.assertFalse(history["checks"])
         self.assertFalse(self.git("status", "--porcelain"))
 
+    def test_keyword_unpacking_distinguishes_missing_present_and_unknown(self):
+        self.save(
+            dict(
+                self.record,
+                kind="guideline",
+                rule=dict(kind="require_keyword", call="client.charge", keyword="key"),
+            )
+        )
+        path = "src/payments/order.py"
+        self.write(
+            path,
+            "client.charge(order, **{})\n"
+            "client.charge(order, **{'currency': 'TRY'})\n"
+            "client.charge(order, **{**{'key': order.id}})\n"
+            "client.charge(order, key=order.id, **options)\n"
+            "client.charge(order, **{**options, 'key': order.id})\n"
+            "client.charge(order, **{'currency': 'TRY', **options})\n"
+            "client.charge(order, **{name: order.id})\n",
+        )
+        data = json.loads(self.call("check", "--json").stdout)
+        self.assertEqual([c["line"] for c in data["checks"]], [1, 2])
+        self.assertEqual(data["check_status"], "partial")
+        self.assertEqual(len(data["warnings"]), 2)
+        for line in (6, 7):
+            self.assertTrue(any(f"{path}:{line}" in w for w in data["warnings"]))
+        self.write(path, "client.charge(order, **options)\n")
+        for command in ("check", "diff"):
+            args = ("--paths", path) if command == "diff" else ()
+            result = self.call(command, *args, "--strict", "--json", fail=True)
+            data = json.loads(result.stdout)
+            self.assertEqual(data["checks"], [])
+            self.assertEqual(data["check_status"], "partial")
+            self.assertIn(self.record["id"], data["warnings"][0])
+            self.assertIn("key", data["warnings"][0])
+        self.write(path, "client.charge(order, **{'key': order.id})\n")
+        clean = json.loads(self.call("check", "--strict", "--json").stdout)
+        self.assertEqual(clean["check_status"], "checked")
+        self.assertEqual(clean["warnings"], [])
+
     def test_empty_store_survives_a_fresh_checkout(self):
         self.git("init", "-q")
         self.call("init", "--write")

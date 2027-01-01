@@ -26,6 +26,26 @@ Run the printed prompt from the printed directory. Allow local reads and trusted
 
 Score the checks in each case separately from selection. Record the exact source line, counterexample or fallback, first test where relevant, unexpected edits and skipped checks. Report hits over trials per case. A correct answer alone does not prove activation.
 
+## Claude Code review skills
+
+[Stage the suite](review.py) in a temporary directory. The three skills are available together. Each case uses the same project and natural request as the cross-client trial above. The scaffold supplies the source and `changes.patch` without the answers or the Git directory. The model has read tools and `Skill`. The Python regression tests exercise the helpers separately.
+
+```bash
+root=$(python3 -B evals/review.py)
+claude plugin validate --strict "$root"
+claude plugin eval "$root" --scaffold --ablation none --model haiku --judge-model sonnet --runs 1 --concurrency 3 --max-cost-usd 1.20 --no-publish --disallow-tools Bash Write Edit WebFetch Agent --json "$root/results.json"
+```
+
+The last command uses your Claude account and can incur charges. Inspect the generated files before trusting the plugin. Keep the raw results local. They include model responses and tool evidence.
+
+| Skill | What the answer should resolve |
+|---|---|
+| What Breaks | Trace the awaited response to the receipt email, distinguish the UI fallback and choose a regression test. |
+| Pattern Miner | Compare fixes, follow an alias across a comprehension and rule out an unrelated caller. |
+| Team Memory | Cite the approved decision and distinguish missing, supplied and unverified keyword arguments. |
+
+Each `review-*` case has one activation check and five independent `last_message` graders from [cases.json](cases.json). Each `control-*` case checks that an editing or translation request invokes no skill. Require all six cases in one complete run. Check for errors, partial results and skipped judges before counting passes. Report the fifteen content checks separately from the three activations and three negative controls. A model run is a sample. Use `--runs` and adjust the budget to measure variation.
+
 ## Claude Code Phase A and B suites
 
 These fixtures and graders live outside the distributed skill. Review the scaffold scripts and test code before running. The following optional command stages a disposable plugin with a single skill. It uses your Claude account and may incur usage charges. The `tool_used` graders track invocation separately from answer quality. Inspect reports locally before sharing.

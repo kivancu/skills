@@ -26,6 +26,45 @@ def test_path(path):
     )
 
 
+def test_support(path):
+    """Python files like conftest.py can be evidence without being runnable tests."""
+    file = Path(path)
+    return (
+        file.suffix == ".py"
+        and test_path(path)
+        and not file.stem.startswith("test_")
+        and not file.stem.endswith("_test")
+    )
+
+
+def ranked_callers(source, hits):
+    """Give each test file a turn before repeats consume the edge limit."""
+    symbol = source[1].split(".")[-1].lstrip("_")
+
+    def rank(hit):
+        path = hit[0][0]
+        stem = (
+            Path(path)
+            .stem.removesuffix(".spec")
+            .removesuffix(".test")
+            .removeprefix("test_")
+        )
+        match = test_path(path) and stem.split(".")[-1].lstrip("_") == symbol
+        return (test_support(path), not match, hit)
+
+    seen_tests = set()
+    repeats = []
+    for hit in sorted(hits, key=rank):
+        path = hit[0][0]
+        if test_path(path):
+            if path in seen_tests:
+                repeats.append(hit)
+                continue
+            seen_tests.add(path)
+        yield hit
+    yield from repeats
+
+
 def module(path):
     return (
         ".".join(Path(path).with_suffix("").parts)
@@ -420,21 +459,7 @@ class Graph:
                     self.notices.add("Caller depth limit reached")
                 continue
 
-            def rank(hit, source=source):
-                path = hit[0][0]
-                # One test file with many calls must not crowd out other consumers.
-                stem = (
-                    Path(path)
-                    .stem.removesuffix(".spec")
-                    .removesuffix(".test")
-                    .removeprefix("test_")
-                )
-                match = stem.split(".")[-1].lstrip("_") == source[1].split(".")[
-                    -1
-                ].lstrip("_")
-                return (not (test_path(path) and match), hit)
-
-            for dest, no, kind, column in sorted(reverse[source], key=rank):
+            for dest, no, kind, column in ranked_callers(source, reverse[source]):
                 if len(edges) >= self.limit:
                     self.notices.add("Caller edge limit reached")
                     queue.clear()

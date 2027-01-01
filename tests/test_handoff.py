@@ -362,6 +362,57 @@ class Together(Sandbox):
         }
         self.assertEqual(by_file, {"src/bank.py": "existing", "src/new.py": "unknown"})
 
+    def test_imported_call_and_unpacked_keywords_survive_all_three_tools(self):
+        prefix = (
+            "from shop import payments as api\n"
+            "clients = [api.name for api in providers]\n"
+        )
+        for name in ("app", "web", "desk"):
+            self.write(f"pay/{name}.py", prefix + "api.charge(order)\n")
+        mobile = self.write(
+            "pay/mobile.py", prefix + "api.charge(order, **{'key': order.id})\n"
+        )
+        self.commit("new gateway")
+        for name in ("app", "web", "desk"):
+            self.write(f"pay/{name}.py", prefix + "api.charge(order, key=order.id)\n")
+            self.commit("fix: pass order key")
+        mobile.write_text(prefix + "api.charge(order, **{})\n")
+        self.write("pay/other.py", "import battery as api\napi.charge(order)\n")
+        patterns = self.mine("--paths", "pay")
+        (candidate,) = patterns["candidates"]
+        self.assertEqual(candidate["receiver"], "import")
+        self.assertEqual(candidate["remaining"], [dict(file="pay/mobile.py", line=3)])
+        draft = self.cli(
+            "suggest",
+            "--repo",
+            self.repo,
+            "--patterns",
+            self.json_file("p.json", patterns),
+        )
+        self.cli(
+            "capture",
+            "--repo",
+            self.repo,
+            "--input",
+            self.json_file("rule.json", json.loads(draft.stdout)),
+            "--write",
+        )
+        for expression in ("**{}", "**options"):
+            mobile.write_text(prefix + f"api.charge(order, {expression})\n")
+            report = json.loads(self.cli("check", "--repo", self.repo, "--json").stdout)
+            scan = json.loads(self.scan("--memory", self.json_file("m.json", report)))
+            if expression == "**{}":
+                self.assertEqual(
+                    [c["file"] for c in report["checks"]], ["pay/mobile.py"]
+                )
+                self.assertEqual(scan["context"]["checks"][0]["origin"], "introduced")
+            else:
+                self.assertEqual(report["check_status"], "partial")
+                self.assertFalse(scan["context"]["checks"])
+                self.assertTrue(
+                    any("partial" in w for w in scan["context"]["warnings"])
+                )
+
     def test_import_identity_survives_a_reviewed_rule(self):
         for name in ["card", "mobile", "desk", "web"]:
             self.write(f"pay/{name}.py", "import payments as api\napi.charge(order)\n")

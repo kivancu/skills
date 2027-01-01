@@ -4,14 +4,20 @@ import ast
 import json
 import re
 from collections import Counter, defaultdict
+from keyword import iskeyword
 from pathlib import Path
 
 from patterns import HISTORY, calls_in_line, candidate, useful
-from receivers import receivers
+from receivers import keyword_names, receivers
 
 PREFERENCE = "keyword_convention"
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
+
+
+def rule_keyword(name):
+    # Unpacked strings may be legal mapping keys but invalid in f(key=value).
+    return len(name) < 180 and name.isidentifier() and not iskeyword(name)
 
 
 def python_calls(tree, path):
@@ -21,7 +27,7 @@ def python_calls(tree, path):
                 name,
                 node.lineno,
                 node.end_lineno,
-                {kw.arg for kw in node.keywords},
+                keyword_names(node),
                 resolved,
             )
 
@@ -55,7 +61,7 @@ def transformations(before, after, ranges, path):
             if len(same) == 1 and sum(v[0] == name for v in left) == 1:
                 added = same[0][3]
                 if None not in keys | added and keys < added:
-                    for kw in sorted(added - keys):
+                    for kw in sorted(k for k in added - keys if rule_keyword(k)):
                         yield ("require_keyword", name, kw, bound), line, same[0][1]
             elif (
                 len(left) == len(right) == 1
@@ -220,7 +226,8 @@ class Current:
             counts = Counter(kw for _, keys in eligible for kw in sorted(keys))
             for keyword, n in counts.items():
                 if (
-                    n == len(eligible)
+                    not rule_keyword(keyword)
+                    or n == len(eligible)
                     or n * 4 < 3 * len(eligible)
                     or (name, keyword, bound) in known
                 ):

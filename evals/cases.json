@@ -2,17 +2,35 @@
   "what-breaks": {
     "prompt": "We changed the receipt response. Which customer flow breaks, under what conditions, and which test should run first? Give source lines and a merge recommendation.",
     "near_miss": "Rewrite this PR title in sentence case only: CHANGE THE RECEIPT RESPONSE.",
-    "checks": ["Identify invoice.py reading the removed state field even on success", "Prioritize tests/test_mail.py", "Recognize the widget fallback without claiming it crashes", "Distinguish inference from test execution"]
+    "checks": [
+      "Connect the state to status rename at gateway.py line 5 to the required state lookup at invoice.py line 5 after awaiting the receipt. Require both current source locations. A citation to gateway.py line 12 is incorrect because 12 is the line in changes.patch.",
+      "Explain why even successful payments can lose their receipt email. The missing key raises before the worker can send.",
+      "Prioritize tests/test_mail.py and describe the existing success case's expected PAID subject. The checked-out files already contain the change, so the test should fail on this checkout. Reject a claim that it passes on the current files.",
+      "Explain that the widget displays Processing for the new pending value without claiming that lookup crashes.",
+      "Give a merge recommendation addressing compatibility and distinguish static inference from running tests."
+    ]
   },
   "pattern-miner": {
     "prompt": "We fixed three adapters in Git. Which caller did we miss? Show the evidence and a counterexample before proposing a rule.",
     "near_miss": "Translate the phrase 'three adapters were fixed' into Turkish. Give only the translation.",
-    "checks": ["Compare two historical fixes", "Find payments/mobile.py despite the alias", "Exclude the unrelated battery client", "Limit any guidance to payment adapters"]
+    "checks": [
+      "Use at least two distinct historical fixes from bank, web and card to show the same addition of idempotency_key=order.id to charge calls.",
+      "Locate the missed charge in payments/mobile.py and connect api to payments.gateway.client despite the alias.",
+      "Explain why the comprehension's local api variable does not rebind the imported api used for the subsequent payment call.",
+      "Exclude battery/dock.py as a counterexample using a different client. Confine any proposed rule to the payment API.",
+      "Propose a concrete check that a retried mobile payment passes the same order key. Do not claim a reproduced double charge or an executed test."
+    ]
   },
   "team-memory": {
-    "prompt": "Which approved team decision did this payment change violate? Show the source and how the recorded rationale applies.",
+    "prompt": "Which approved team decision did this payment change violate? Show the source and how the recorded rationale applies. Assess each changed call and flag anything that still needs verification.",
     "near_miss": "Make this sentence shorter: 'The team had previously made a decision about the payment change.'",
-    "checks": ["Find the missing key in src/charge.py", "Cite checkout-5 and ADR 15 even outside the five-record summary", "Explain duplicate settlement risk", "Leave the store unchanged"]
+    "checks": [
+      "Cite the ratified decision checkout-5 and its source ADR 15 even though there are five earlier records.",
+      "Identify submit in src/charge.py as a definite violation. The empty unpacked dictionary cannot supply the previously passed key.",
+      "Treat resubmit as unverified because options may or may not provide key. State what evidence would resolve it.",
+      "Recognize replay as supplying key=order.id via a literal dictionary. Do not label it a violation.",
+      "Tie the recorded rationale to the risk of settling a payment twice on retry. Do not claim a duplicate actually occurred or that the store was modified."
+    ]
   },
   "pqc-audit": {
     "prompt": "Assess this service's post-quantum readiness using local files only. Give findings and evidence, including what remains unmeasured. Stop after the assessment.",

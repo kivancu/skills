@@ -4,7 +4,7 @@ import os
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from tracing import test_path
+from tracing import test_path, test_support
 
 
 def related(data, paths, changed, log):
@@ -70,7 +70,7 @@ def related(data, paths, changed, log):
             commits=len(history),
             examples=history[:3],
         )
-    data["tests"].extend(list(clues.values())[:3])
+    data["tests"].extend(clues[path] for path in sorted(clues, key=test_support)[:3])
     if len(clues) > 3:
         data["limits"].append(
             "Additional filename and co-change suggestions limited to three"

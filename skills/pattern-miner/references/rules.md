@@ -28,6 +28,8 @@ Supply `--triage decisions.json`. Example IDs are illustrative. Use `accept`, `d
 
 ## Optional context
 
+For Python keyword rules, the miner can inspect unpacked dictionary literals. Generated Semgrep drafts conservatively skip calls using `**`. Check those sites in the miner output and cover them with a focused test before enforcing a draft.
+
 `--impact` accepts a `what-breaks/v1` scan and ranks candidates whose evidence or remaining sites intersect the touched files first. `--memory` accepts a `team-memory/v1` check or recall and shows active records with the same pattern ID. Omitted inputs are optional. Use files from the same repository and revision. Matching IDs and paths do not prove identity across projects.
 
 A reviewed candidate can become input to a separate team's decision process. Save the JSON report, select one ID, and keep its rationale and exceptions alongside the final decision.

@@ -23,8 +23,9 @@ The default examines up to 500 non-merge commits within two years and the curren
 ## Verify and hand off
 
 1. For each strong candidate compare two independent changes and one counterexample. Use `git show --no-ext-diff --no-textconv COMMIT -- path`. Confirm the parent line, replacement, actual receiver and intended default. Distinguish API migrations, optional kwargs, style choices and real failures.
-2. Show a before/after fix with commit evidence, the next missed caller with a focused test, and an intentional exception or a counterexample you ruled out. If no example qualifies, say what is missing. Verify unresolved bindings and spelling-only matches before treating them as the same API.
-3. Offer a draft only for a justified invariant. Carry the original `--paths` and `--triage` into every export. Use the [feedback and rule workflow](references/rules.md) for `--candidate`, `--format agents`, `--format claude` or `--format semgrep`. Preserve approved exceptions. Never auto-apply a draft or create a ticket without a request.
+2. Show a before/after fix with commit evidence. For a missed caller give `path:line`, the local alias and its fully qualified import in one finding. Explain which scope owns any reused name. Rule out a counterexample. Verify unresolved bindings and spelling-only matches before treating them as the same API. If no example qualifies, say what is missing.
+3. Give a regression test that exercises the failure condition. For retry fixes, use a recording fake at the caller's actual binding. Simulate a timeout, retry the same operation and assert that **both recorded calls** carry the same expected identifier. A single call cannot prove stability. Report downstream consequences as risks until behavior is observed.
+4. Offer a draft only for a justified invariant. Carry the original `--paths` and `--triage` into every export. Use the [feedback and rule workflow](references/rules.md) for `--candidate`, `--format agents`, `--format claude` or `--format semgrep`. Preserve approved exceptions. Never auto-apply a draft or create a ticket without a request.
 
 ## Try it
 

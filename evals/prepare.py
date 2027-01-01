@@ -55,12 +55,12 @@ def fixture(root, skill):
 
     git("init", "-q")
     if skill == "what-breaks":
-        initial = 'def state(timeout):\n    return "failed" if timeout else "paid"\n\ndef receipt(order):\n    return {"state": state(order.timeout), "total": order.total}\n'
+        initial = 'def state(timeout):\n    return "failed" if timeout else "paid"\n\nasync def receipt(order):\n    return {"state": state(order.timeout), "total": order.total}\n'
         put(repo, "gateway.py", initial)
         put(
             repo,
             "invoice.py",
-            'from gateway import receipt as build\n\ndef subject(order):\n    payload = build(order)\n    return payload["state"].upper()\n',
+            'from gateway import receipt as build\n\nasync def subject(order):\n    payload = await build(order)\n    return payload["state"].upper()\n',
         )
         put(
             repo,
@@ -70,12 +70,12 @@ def fixture(root, skill):
         put(
             repo,
             "worker.py",
-            "from invoice import subject\n\ndef deliver(order, mailer):\n    mailer.send(subject(order))\n",
+            "from invoice import subject\n\nasync def deliver(order, mailer):\n    mailer.send(await subject(order))\n",
         )
         put(
             repo,
             "tests/test_mail.py",
-            'from worker import deliver\ndef test_mail(order,mailer):\n    order.timeout=False\n    deliver(order,mailer)\n    mailer.send.assert_called_once_with("PAID")\n',
+            'from worker import deliver\nasync def test_mail(order,mailer):\n    order.timeout=False\n    await deliver(order,mailer)\n    mailer.send.assert_called_once_with("PAID")\n',
         )
         put(
             repo,
@@ -92,10 +92,17 @@ def fixture(root, skill):
 
         def adapter(name, alias="client", fixed=False):
             kw = ", idempotency_key=order.id" if fixed else ""
+            route = (
+                "    if order.region not in {api.region for api in order.gateways}:\n"
+                "        return None\n"
+                if name == "mobile"
+                else ""
+            )
             put(
                 repo,
                 f"payments/{name}.py",
-                f"from payments.gateway import client as {alias}\n\ndef pay(order):\n    return {alias}.charge(order{kw})\n",
+                f"from payments.gateway import client as {alias}\n\ndef pay(order):\n"
+                f"{route}    return {alias}.charge(order{kw})\n",
             )
 
         for name in ["bank", "card", "web"]:
@@ -169,7 +176,9 @@ def fixture(root, skill):
         put(
             repo,
             "src/charge.py",
-            "def submit(client, order):\n    return client.charge(order)\n",
+            "def submit(client, order):\n    return client.charge(order, **{})\n\n"
+            "def resubmit(client, order, options):\n    return client.charge(order, **options)\n\n"
+            "def replay(client, order):\n    return client.charge(order, **{'key': order.id})\n",
         )
     if skill == "pqc-audit":
         put(

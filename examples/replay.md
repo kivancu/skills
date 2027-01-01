@@ -2,18 +2,18 @@
 
 These are small, reproducible checks of the command-line helpers. They measure retrieval and rule behavior. No model generated the rankings, no upstream app code was executed, and no upstream repository was changed.
 
-## Thirty fixes held back from development
+## Replaying the original 30 held-out fixes
 
-We used three examples and 15 more fixes to develop test selection. We then froze the ranking and took the next ten eligible commits per repository. We did not train a model. The [per-commit results](holdout.jsonl) include every miss.
+We used three examples and 15 more fixes to develop test selection. We then froze the ranking and took the next ten eligible commits per repository. This release reuses those same 30 cases. The [previous ranking](https://github.com/kivancu/skills/blob/7b82ba5/examples/holdout.jsonl) placed an upstream-edited file first in 15 cases, in the top three in 20 and anywhere in 21. Giving distinct test files priority over repeated calls, and conventional Python tests priority over support files, raised each count by one. The [new results](holdout.jsonl) include every miss.
 
 | Project | At least one match in top three | At least one match anywhere | Upstream files found | Total suggestions |
 |---|---:|---:|---:|---:|
 | Click | 7/10 | 8/10 | 10/13 | 23 |
-| Flask | 7/10 | 7/10 | 7/10 | 22 |
+| Flask | 8/10 | 8/10 | 8/10 | 24 |
 | Express | 6/10 | 6/10 | 7/11 | 36 |
-| **All** | **20/30** | **21/30** | **24/34** | **81** |
+| **All** | **21/30** | **22/30** | **25/34** | **83** |
 
-Each case starts from the parent commit. We restore only the production file, keeping all test changes hidden. We look for tests the upstream authors edited, using the paths as a proxy for relevance. The tool returned a median of one suggestion per fix, but some lists were long. Just 24 of 81 suggestions were edited in the corresponding fix. The remaining 57 may include useful unchanged tests. This comparison cannot measure how many tests would fail or prove a release is safe.
+Each case starts from the parent commit. We restore only the production file, keeping all test changes hidden. We look for tests the upstream authors edited, using the paths as a proxy for relevance. The tool returned a median of one suggestion per fix, but some lists were long. Upstream authors edited 25 of the 83 suggestions. The remaining 58 may include useful unchanged tests. This comparison cannot measure how many tests would fail or prove a release is safe.
 
 The earlier release had no test ranking. Its raw symbol search returned no matching test file on the 30 held-back changes. With updated symbol extraction alone, raw matches included a relevant test in 8 of 30. The ranked list also uses caller tracing, filename evidence and older Git co-changes. A co-change is labeled separately from a call and only uses history at or before the parent revision.
 
@@ -29,7 +29,7 @@ For each historical fix, start from its parent. Apply only the production file f
 | [Flask · session transactions](https://github.com/pallets/flask/commit/de8429ffda8cfb54db175529e2bae72a24e1fa7e) | `tests/test_testing.py` | 2 of 2 | A method with a unique name |
 | [Express · response headers](https://github.com/expressjs/express/commit/9a34acf03cb818ff3f8bc40e44176e277a25cbb9) | `test/res.send.js` | 1 of 36 | JavaScript text match with a matching test filename |
 
-The relevant file appeared in the first two results in all three cases. Express in particular has many callers of `res.send`. In the 15 additional development cases we found a matching test in six before adding filename and Git co-change hints, and in eleven afterward. We kept those cases out of the holdout.
+The relevant file appeared in the first two results in all three cases. Express in particular has many callers of `res.send`. In the 15 separate development cases we found a matching test in six before adding filename and Git co-change hints, in eleven after adding them and in twelve with the current ranking.
 
 ## Mine history and check decisions
 

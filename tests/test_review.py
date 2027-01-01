@@ -55,6 +55,55 @@ class Tracing(Sandbox):
         self.assertIn("tests/test_receipt.py:3", pr)
         self.assertNotIn("labels[read()]", pr)
 
+    def test_awaited_contract_change_prioritizes_mail_over_a_direct_fallback(self):
+        source = self.write(
+            "gateway.py",
+            'async def receipt():\n    return {"state":"paid","total":1}\n',
+        )
+        self.write(
+            "invoice.py",
+            "from gateway import receipt as fetch\n"
+            "async def subject():\n"
+            "    data: dict = await fetch()\n"
+            "    return data['state'].upper()\n"
+            "async def reassigned():\n"
+            "    data = await fetch()\n"
+            "    data = other()\n"
+            "    return data['state']\n"
+            "async def guarded():\n"
+            "    return (await fetch())['state'] if ready else ''\n",
+        )
+        self.write(
+            "worker.py",
+            "from invoice import subject\nasync def deliver():\n    send(await subject())\n",
+        )
+        self.write(
+            "tests/test_banner.py",
+            "from gateway import receipt\nasync def test_label():\n"
+            "    assert (await receipt()).get('state','waiting')\n",
+        )
+        self.write(
+            "tests/test_mail.py",
+            "from worker import deliver\nasync def test_mail():\n    await deliver()\n",
+        )
+        self.write(
+            "summary.py",
+            "from gateway import receipt\nasync def record():\n"
+            "    return (await receipt())['state']\n",
+        )
+        self.commit("async receipt summary")
+        source.write_text(source.read_text().replace('"state"', '"status"'))
+        data = json.loads(self.scan().stdout)["impact"]
+        self.assertEqual(
+            {(r["file"], r["line"]) for r in data["risks"]},
+            {("invoice.py", 4), ("summary.py", 3)},
+        )
+        self.assertEqual(
+            [r["file"] for r in data["fallbacks"]], ["tests/test_banner.py"]
+        )
+        self.assertEqual(data["tests"][0]["file"], "tests/test_mail.py")
+        self.assertEqual(data["risk_paths"][0]["first_test"], "tests/test_mail.py")
+
     def test_removed_key_beats_a_fallback_and_ranks_the_reachable_test(self):
         src = self.write(
             "gateway.py",
@@ -227,6 +276,23 @@ class Tracing(Sandbox):
                 option, self.json_file("wrong.json", {"schema": "other/v1"}), fail=True
             )
 
+    def test_repeated_fixture_calls_do_not_hide_other_test_modules(self):
+        src = self.write("store.py", "def price():\n    return 1\n")
+        self.write("tests/conftest.py", "from store import price\nprice()\n")
+        self.write("tests/test_bulk.py", "from store import price\n" + "price()\n" * 6)
+        self.write("tests/test_single.py", "from store import price\nprice()\n")
+        self.commit("two price tests and a fixture")
+        src.write_text("def price():\n    return 2\n")
+        report = json.loads(self.scan("--limit", "2").stdout)["impact"]
+        self.assertEqual(
+            [t["file"] for t in report["tests"]],
+            ["tests/test_bulk.py", "tests/test_single.py"],
+        )
+        self.assertTrue(report["limits"])
+        full = json.loads(self.scan().stdout)["impact"]
+        self.assertEqual(len(full["edges"]), 8)
+        self.assertIn("tests/conftest.py", [t["file"] for t in full["tests"]])
+
     def test_historical_tests_are_weak_evidence_from_the_base_only(self):
         records = []
         for i in range(3):
@@ -258,6 +324,45 @@ class Evolution(Sandbox):
         return json.loads(
             self.cli("--repo", self.repo, "--format", "json", *args).stdout
         )
+
+    def test_comprehension_bindings_do_not_replace_outer_imports(self):
+        for i in range(9):
+            self.write(
+                f"good{i}.py",
+                "from shop import payments as api\napi.charge(order, key=order.id)\n",
+            )
+        self.write(
+            "mobile.py",
+            "from shop import payments as api\n"
+            "labels = [api.label for api in clients]\n"
+            "charges = {api.charge(order) for api in others}\n"
+            "results = {api.name: api.charge(order) for api in clients}\n"
+            "jobs = (api.charge(order) for api in clients)\n"
+            "api.charge(order, **{})\n"
+            "orders = [api for api in api.charge(order)]\n",
+        )
+        self.write(
+            "rebound.py",
+            "from shop import payments as api\n"
+            "clients = [(api := c) for c in providers]\napi.charge(order)\n",
+        )
+        result = self.data("--no-git", "--only", "keyword_convention")
+        rule = next(c for c in result["candidates"] if c["receiver"] == "import")
+        self.assertEqual(rule["rule"]["call"], "shop.payments.charge")
+        self.assertEqual(
+            sorted((s["file"], s["line"]) for s in rule["remaining"]),
+            [("mobile.py", 6), ("mobile.py", 7)],
+        )
+
+    def test_unpacked_mapping_keys_must_be_valid_rule_arguments(self):
+        for name in ("web", "card", "app"):
+            self.write(
+                f"{name}.py",
+                "api.charge(order, **{'key': order.id, 'custom-header': 1, 'class': 2})\n",
+            )
+        self.write("mobile.py", "api.charge(order, **{})\n")
+        report = self.data("--no-git", "--only", "keyword_convention")
+        self.assertEqual([c["rule"]["keyword"] for c in report["candidates"]], ["key"])
 
     def adapters(self):
         self.git("init", "-q")

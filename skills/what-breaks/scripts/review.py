@@ -6,7 +6,7 @@ import json
 import re
 
 from provenance import verify
-from receivers import receivers
+from receivers import keyword_names, receivers
 
 
 def artifact(root, path, schema, key, warnings):
@@ -37,9 +37,7 @@ def violations(text, path):
         if isinstance(node, ast.Call):
             name, _ = names[node]
             if name:
-                calls[name, scope].append(
-                    (node.lineno, {kw.arg for kw in node.keywords})
-                )
+                calls[name, scope].append((node.lineno, keyword_names(node)))
         for child in ast.iter_child_nodes(node):
             visit(child, scope)
 
@@ -77,10 +75,10 @@ def origin(site, rule, changed, base, versions):
             return "unknown"
         if rule["kind"] == "require_keyword":
             keys = previous[0][1]
-            if None in keys:
-                return "unknown"
             if rule["keyword"] in keys:
                 return "introduced"
+            if None in keys:
+                return "unknown"
         return "existing"
     return "unknown"
 

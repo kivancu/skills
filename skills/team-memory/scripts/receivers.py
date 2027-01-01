@@ -13,16 +13,62 @@ def dotted(node):
     return ".".join([node.id, *reversed(suffix)]) if isinstance(node, ast.Name) else ""
 
 
+def keyword_names(call):
+    """Collect guaranteed keyword names. None marks additional unknown keys."""
+
+    def unpack(expr):
+        if not isinstance(expr, ast.Dict):
+            yield None
+            return
+        for key, value in zip(expr.keys, expr.values):
+            if key is None:
+                yield from unpack(value)
+            elif isinstance(key, ast.Constant) and isinstance(key.value, str):
+                yield key.value
+            else:
+                yield None
+
+    names = set()
+    for kw in call.keywords:
+        if kw.arg is None:
+            names.update(unpack(kw.value))
+        else:
+            names.add(kw.arg)
+    return names
+
+
 def receivers(tree, path):
     """Map Call nodes to (full name, resolved). Shadowed bindings stay uncertain."""
     pkg = list(Path(path).parent.parts)
     if pkg[:1] == ["src"]:
         pkg.pop(0)
     scopes = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+    comprehensions = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
     tables = defaultdict(lambda: defaultdict(set))
     sites = []
 
     def index(node, scope):
+        if isinstance(node, comprehensions):
+            # Only the first iterable is evaluated in the enclosing scope.
+            inner = (*scope, node)
+            for i, generator in enumerate(node.generators):
+                index(generator.iter, inner if i else scope)
+                index(generator.target, inner)
+                for condition in generator.ifs:
+                    index(condition, inner)
+            if isinstance(node, ast.DictComp):
+                index(node.key, inner)
+                index(node.value, inner)
+            else:
+                index(node.elt, inner)
+            return
+        if isinstance(node, ast.NamedExpr):
+            # A walrus in a comprehension binds in the containing function/module.
+            index(node.value, scope)
+            while scope and isinstance(scope[-1], comprehensions):
+                scope = scope[:-1]
+            index(node.target, scope)
+            return
         names = tables[scope]
         if isinstance(node, (ast.ImportFrom, ast.Import)):
             prefix = []

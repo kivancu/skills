@@ -37,7 +37,7 @@ flowchart LR
   G --> H["Receipt risk and a test to run"]
 ```
 
-**Tested on Click, Flask and Express.** On 30 historical fixes held back from development, the scan found at least one test file edited upstream in 21 cases. In 20 it appeared in the top three. Nine fixes had no matching test suggestion. [See the method, false positives and replay instructions](examples/replay.md).
+**Tested on Click, Flask and Express.** Replaying the same 30 historical fixes, the scan ranked a test file edited upstream first in 16 cases, in the top three in 21 cases and anywhere in 22 cases. Eight fixes had no matching suggestion. [See the method, false positives and replay instructions](examples/replay.md).
 
 ## Install one skill
 

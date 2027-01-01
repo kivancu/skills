@@ -24,6 +24,10 @@ A bare `diff` compares tracked changes with HEAD. For a PR, use its merge base w
 
 For retired entries use `recall --history`. Review both sides of conflicts. Distinguish pending decisions, path moves, overdue reviews and code mismatches. Check exceptions before recommending a fix.
 
+For keyword rules, cite each affected function at its current `path:line`. Read the source to confirm line numbers. Patch offsets can differ. Classify each call as a confirmed violation, satisfied or unverified, with the argument evidence for that result.
+
+Inspect unpacked dictionary literals. An empty mapping contributes no keywords. When forwarding leaves a required key unknown, report partial coverage and name the caller or test that could settle it. Running the checker again on the same dynamic call cannot resolve the missing evidence.
+
 ## Propose and save
 
 Read [draft sources, rename limits and checks](references/workflows.md) when working from a commit, PR, pattern, impact scan or code audit. Use [the record format](references/records.md) for supersession, dependencies and team ratification. Keep drafts outside the checkout. A merged change alone does not establish team policy.
